@@ -90,6 +90,9 @@ window.__ModuleLoader__.load({
       }
       return btoa(binary);
     };
+    const shape = (value) => {
+      try { return JSON.stringify(value).slice(0, 180); } catch { return String(value); }
+    };
 
     function Panel({ sessionId, remote }) {
       const [phase, setPhase] = React.useState("loading");
@@ -165,7 +168,7 @@ window.__ModuleLoader__.load({
       const doImport = () => run(async () => {
         if (!importText.trim()) throw new Error("先粘贴或选择一个 TXT/MD/EPUB/DOCX 文件。");
         const r = unwrap(await remote.importText(sessionId, { title: importTitle.trim() || "未命名作品", text: importText }));
-        if (!r?.workId) throw new Error("导入返回为空：前端与 Host 版本可能不一致。请点「刷新」，或重装插件后再试。");
+        if (!r?.workId) throw new Error(`导入返回为空（${shape(r)}）：前端与 Host 版本可能不一致。请点「刷新」，或重装插件后再试。`);
         setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
         mergeLocalWork(r);
         setImportText(""); setImportTitle("");
@@ -183,7 +186,7 @@ window.__ModuleLoader__.load({
             fileName: file.name,
             dataBase64,
           }));
-          if (!r?.workId) throw new Error("文件导入返回为空：请点「刷新」，或重装插件后再试；也可以先把 TXT 内容粘贴到正文框导入。");
+          if (!r?.workId) throw new Error(`文件导入返回为空（${shape(r)}）：请点「刷新」，或重装插件后再试；也可以先把 TXT 内容粘贴到正文框导入。`);
           setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
           mergeLocalWork(r);
           setImportTitle("");
@@ -210,7 +213,7 @@ window.__ModuleLoader__.load({
           title: importTitle.trim() || filePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, ""),
           path: filePath,
         }));
-        if (!r?.workId) throw new Error("路径导入返回为空：请点「刷新」，或重装插件后再试。");
+        if (!r?.workId) throw new Error(`路径导入返回为空（${shape(r)}）：请点「刷新」，或重装插件后再试。`);
         setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
         mergeLocalWork(r);
         setImportPath("");
