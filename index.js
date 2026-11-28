@@ -74,7 +74,7 @@ const tools = [
         dir: dirParam,
         title: { type: "string", description: "作品名；不给则用文件名或「未命名作品」" },
         text: { type: "string", description: "直接给正文（适合短篇/片段）" },
-        path: { type: "string", description: "TXT/MD 文件路径（绝对或相对 dir）" },
+        path: { type: "string", description: "TXT/MD/EPUB/DOCX 文件路径（绝对或相对 dir）" },
         encoding: { type: "string", description: "auto / utf-8 / gb18030 / utf-16le" },
         sourcePkg: { type: "string", description: "upload / paste / kit / fanfic；默认 paste" },
       },
@@ -184,7 +184,7 @@ const tools = [
   {
     name: "character_create_card",
     description:
-      "为一个候选角色生成草稿角色卡（只读快照 + 语言样本 + 待补字段）。可传 identity/personality/voice/core 等 overrides；不会写别的插件。",
+      "为一个候选角色生成角色卡（草稿；deep=true 时再用 LLM 抽字段并校验原文引文）。不会写别的插件。",
     parameters: {
       type: "object",
       properties: {
