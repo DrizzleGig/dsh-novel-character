@@ -111,9 +111,11 @@ test("startSession defaults to all imported chapters and supports boundary chang
     const low = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 1 });
     assert.equal(low.boundary.characterAt, 1);
     assert.equal(low.boundary.readerThrough, 3);
+    assert.equal(low.contextEpoch, 2);
     const high = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 99 });
     assert.equal(high.boundary.characterAt, 3);
     assert.equal(high.boundary.readerThrough, 3);
+    assert.equal(high.contextEpoch, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
