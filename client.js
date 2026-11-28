@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.3.0";
+    const PANEL_VERSION = "0.3.1";
     const THEMES = [
       { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
       { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
