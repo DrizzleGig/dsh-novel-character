@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.1.2 — 未发布（2026-11-28）
+
+### 修复
+
+- **Remote 返回信封**：真实 DSH Web GUI 的 Remote 成功返回是 `{ok:true,value:{...}}`，客户端 `unwrap` 只看 `data`，于是把整个信封当成结果——`status` 读到空对象、`import` 读到空 workId。这就是「导入后没有作品/候选角色」的根因。现在优先解包 `value`，再 fallback `data`，并保留 `ok:false` 错误。
+- 面板显示 `工作区：<dataRoot>`，明确作品/角色按工作区隔离。
+
+### 验证
+
+- 在隔离的 `character-ui` web profile 启动真实 DSH Web UI：路径导入 EPUB → 作品列表 → 候选顾青舟/苏晚 → 建卡 → 开始对话 → 发送「我找人，找一个叫顾青舟的人。」→ 角色回复 → 清空对话，全部走通。
+- `npm test` 29/29；`npm pack` 27 files。
+
 ## 0.1.1 — 未发布（2026-11-28）
 
 ### 修复
