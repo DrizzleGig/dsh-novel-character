@@ -44,7 +44,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.1.2";
+    const PANEL_VERSION = "0.2.0";
     const C = {
       bg: "var(--dsw-alias-bg-l0,#f7f6f2)",      card: "var(--dsw-alias-bg-l1,#ffffff)",
       soft: "var(--dsw-alias-bg-l2,#f1efe9)",
