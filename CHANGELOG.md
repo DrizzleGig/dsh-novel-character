@@ -9,6 +9,7 @@
 - 新增「从路径导入」：侧栏可填本机 TXT/MD/EPUB/DOCX 绝对路径，Host 端读文件，避开大文件 base64。
 - Mind call 长上下文偶发空响应：`maxMindTokens` 1200→2400，并支持从 `reasoning` 通道提取 JSON；仍失败走保守 fallback。
 - 深卡 JSON 截断：`maxTokens` 2000→4000。
+- 跨会话重逢：开场在存在共同记忆时自然带出上次的事（如「昨晚没冻着吧」），不查岗、不说「你终于回来了」。
 
 ### 验证
 
