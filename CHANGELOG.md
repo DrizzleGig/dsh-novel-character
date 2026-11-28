@@ -9,7 +9,7 @@
 - **12 套 UI 底色**：素纸/青瓷/夜雨/暖棕/黛蓝/墨绿/樱粉/沙金/雾灰/紫檀/海盐/墨白；CSS Variables 切换，localStorage 持久化。
 - **角色头像**：6 种内置形象 + 本地上传 PNG/JPEG/WebP（≤2MB，魔数校验）；`characters/<id>/avatar.json` + 图片，只写本包，不改卡 revision；角色列表/聊天气泡显示。
 - **颜文字/emoji**：内置 20 个颜文字 + 24 个 emoji 面板；角色可偶尔使用（prompt 约束）。
-- 57 个 `node:test` 用例。
+- 58 个 `node:test` 用例。
 
 ## 0.2.0 — 未发布（2026-11-28 起）
 

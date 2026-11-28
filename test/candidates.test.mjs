@@ -30,6 +30,14 @@ test("extractCandidates finds names from dialogue attribution", () => {
   assert.equal(shen.firstChapterIndex, 1);
 });
 
+test("candidate samples keep their real chapter position for evidence", () => {
+  const raw = ["第一章 一", "", "沈砚说道：“一。”", "第二章 二", "", "沈砚说道：“二。”"].join("\n");
+  const candidate = extractCandidates(splitChapters(raw)).find((item) => item.name === "沈砚");
+  assert.ok(candidate);
+  assert.deepEqual(candidate.sampleRefs.map((ref) => ref.chapterIndex), [1, 2]);
+  assert.deepEqual(candidate.sampleRefs.map((ref) => ref.chapterId), ["c0001", "c0002"]);
+});
+
 test("isNameLike rejects pronouns and verb-like fragments", () => {
   assert.equal(isNameLike("沈砚"), true);
   assert.equal(isNameLike("他们"), false);
