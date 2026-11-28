@@ -267,6 +267,7 @@ window.__ModuleLoader__.load({
           h("button", { type: "button", style: S.ghost, onClick: () => load(workId), disabled: busy, title: "刷新" }, "刷新"),
         ),
         h("div", { style: S.sub }, "导入一本小说，选一个人物；他会带着原著的记忆、口吻与边界跟你说话。聊天不会改动正文。"),
+        data?.dataRoot ? h("div", { style: { color: C.faint, fontSize: 10.5, margin: "-4px 0 8px", wordBreak: "break-all" } }, `工作区：${data.dataRoot}`) : null,
         error ? h("div", { style: S.error }, error) : null,
         notice ? h("div", { style: S.notice }, notice) : null,
 
@@ -365,7 +366,6 @@ window.__ModuleLoader__.load({
           h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "这是虚构角色互动；记忆只存在本机 .dsh-novel-character/。"),
         ) : null,
 
-        data?.dataRoot ? h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 4, wordBreak: "break-all" } }, data.dataRoot) : null,
       );
     }
 
