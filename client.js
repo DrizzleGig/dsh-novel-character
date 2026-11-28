@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
 
     const unwrap = (r) => {
       if (r && r.ok === false) throw new Error(r.error?.message ?? r.message ?? "remote 调用失败");
+      if (r && r.ok === true && Object.prototype.hasOwnProperty.call(r, "value")) return r.value;
       return r?.data ?? r;
     };
 
