@@ -113,6 +113,8 @@ const tools = [
       return {
         workId: result.work.workId,
         title: result.work.title,
+        snapshotId: result.work.snapshotId,
+        inputToken: result.work.inputToken,
         chapterCount: result.chapterCount,
         wordCount: result.wordCount,
         encoding: result.encoding,

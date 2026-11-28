@@ -21,6 +21,8 @@ test("createWork writes an immutable normalized source snapshot and hash", async
     });
     assert.match(work.workId, /^wk_/);
     assert.match(work.snapshotId, /^sn_/);
+    assert.match(work.inputToken, /^in_/);
+    assert.equal(work.source.inputToken, work.inputToken);
     assert.equal(work.source.snapshotId, work.snapshotId);
     assert.equal(work.source.snapshotPath, "source/normalized.txt");
     assert.equal(work.source.contentHash, createHash("sha256").update(text).digest("hex"));
