@@ -1,6 +1,6 @@
 {
   "name": "dsh-novel-character",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH 小说插件·角色对话：导入小说/原创稿，抽取角色卡，让角色带着原文记忆、口吻与知识边界与使用者聊天；不参与创作、不写别的插件目录。",
   "type": "module",
   "main": "index.js",
