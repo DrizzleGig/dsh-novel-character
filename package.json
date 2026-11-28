@@ -80,11 +80,5 @@
   },
   "dependencies": {
     "fflate": "^0.8.2"
-  },
-  "directories": {
-    "doc": "docs",
-    "lib": "lib",
-    "test": "test"
-  },
-  "devDependencies": {}
+  }
 }
