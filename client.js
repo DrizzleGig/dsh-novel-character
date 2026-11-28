@@ -28,6 +28,7 @@ window.__ModuleLoader__.load({
       descriptors: [
         invoke("status", []),
         invoke("importText", [param("options", obj)]),
+        invoke("importFile", [param("options", obj)]),
         invoke("candidates", [param("options", obj)]),
         invoke("createCard", [param("options", obj)]),
         invoke("start", [param("options", obj)]),
@@ -80,6 +81,15 @@ window.__ModuleLoader__.load({
       return r?.data ?? r;
     };
 
+    const toBase64 = (bytes) => {
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    };
+
     function Panel({ sessionId, remote }) {
       const [phase, setPhase] = React.useState("loading");
       const [error, setError] = React.useState("");
@@ -130,13 +140,30 @@ window.__ModuleLoader__.load({
       };
 
       const doImport = () => run(async () => {
-        if (!importText.trim()) throw new Error("先粘贴或选择一个 TXT/MD 文件。");
+        if (!importText.trim()) throw new Error("先粘贴或选择一个 TXT/MD/EPUB/DOCX 文件。");
         const r = unwrap(await remote.importText(sessionId, { title: importTitle.trim() || "未命名作品", text: importText }));
         setCandidates(r.candidates ?? []);
         setImportText(""); setImportTitle("");
         await load(r.workId);
         return r;
       }, "导入完成；勾一个候选角色，建卡后就能开聊。");
+
+      const doImportFile = async (file) => {
+        if (!file) return;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const dataBase64 = toBase64(bytes);
+        await run(async () => {
+          const r = unwrap(await remote.importFile(sessionId, {
+            title: importTitle.trim() || file.name.replace(/\.[^.]+$/, ""),
+            fileName: file.name,
+            dataBase64,
+          }));
+          setCandidates(r.candidates ?? []);
+          setImportTitle("");
+          await load(r.workId);
+          return r;
+        }, "导入完成；勾一个候选角色，建卡后就能开聊。");
+      };
 
       const loadCandidates = async (id) => {
         const r = await run(async () => unwrap(await remote.candidates(sessionId, { workId: id })), "");
@@ -205,13 +232,13 @@ window.__ModuleLoader__.load({
           h("textarea", { style: S.area, value: importText, placeholder: "把小说/你的原创稿粘贴在这里……", onChange: (e) => setImportText(e.target.value) }),
           h("div", { style: { ...S.row, marginTop: 8 } },
             h("input", {
-              type: "file", accept: ".txt,.md,.markdown,text/plain", style: { fontSize: 12 },
+              type: "file", accept: ".txt,.md,.markdown,.epub,.docx,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document", style: { fontSize: 12 },
               onChange: async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 setImportTitle(file.name.replace(/\.[^.]+$/, ""));
-                setImportText(await file.text());
                 e.target.value = "";
+                await doImportFile(file);
               },
             }),
             h("button", { type: "button", style: S.primary, disabled: busy, onClick: doImport }, busy ? "导入中…" : "导入作品"),

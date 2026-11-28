@@ -26,24 +26,47 @@
     "test": "node --test test/*.test.mjs",
     "check": "node --test test/*.test.mjs"
   },
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "novel", "character", "roleplay"],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "novel",
+    "character",
+    "roleplay"
+  ],
   "license": "MIT",
   "author": "DrizzleGig",
-  "repository": { "type": "git", "url": "git+https://github.com/DrizzleGig/dsh-novel-character.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DrizzleGig/dsh-novel-character.git"
+  },
   "homepage": "https://github.com/DrizzleGig/dsh-novel-character",
-  "bugs": { "url": "https://github.com/DrizzleGig/dsh-novel-character/issues" },
-  "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
+  "bugs": {
+    "url": "https://github.com/DrizzleGig/dsh-novel-character/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-session": "*",
     "@deepseek-ai/dsh-typert-protocol": "*"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-session": { "optional": true },
-    "@deepseek-ai/dsh-typert-protocol": { "optional": true }
+    "@deepseek-ai/dsh-session": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-typert-protocol": {
+      "optional": true
+    }
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -52,5 +75,8 @@
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
   }
 }

@@ -67,7 +67,7 @@ const tools = [
   {
     name: "character_import",
     description:
-      "导入一本小说/原创稿到 dsh-novel-character：支持直接给 text 或给 path（TXT/MD）；自动识别 UTF-8/GB18030，切章，抽候选角色。只写 .dsh-novel-character/，不改正文。",
+      "导入一本小说/原创稿到 dsh-novel-character：支持直接给 text，或给 path（TXT/MD/EPUB/DOCX）；自动识别编码/解包、切章、抽候选角色。只写 .dsh-novel-character/，不改正文。",
     parameters: {
       type: "object",
       properties: {
@@ -88,18 +88,28 @@ const tools = [
       let text = args.text;
       let title = args.title;
       let sourcePkg = args.sourcePkg ?? (args.path ? "upload" : "paste");
+      let buffer = null;
+      let fileName = "";
       if (!text) {
         if (!args.path) fail("bad-args", "text 与 path 至少给一个");
         const file = path.isAbsolute(args.path) ? args.path : path.resolve(dir, args.path);
-        text = await readFile(file);
-        if (!title) title = path.basename(file).replace(/\.(txt|md|markdown)$/i, "");
+        buffer = await readFile(file);
+        fileName = path.basename(file);
+        if (!title) title = fileName.replace(/\.[^.]+$/i, "");
       }
-      const result = await service.importText({
-        title: title || "未命名作品",
-        text,
-        encoding: args.encoding ?? "auto",
-        sourcePkg,
-      });
+      const result = buffer
+        ? await service.importFile({
+            title: title || "未命名作品",
+            buffer,
+            fileName,
+            encoding: args.encoding ?? "auto",
+          })
+        : await service.importText({
+            title: title || "未命名作品",
+            text,
+            encoding: args.encoding ?? "auto",
+            sourcePkg,
+          });
       return {
         workId: result.work.workId,
         title: result.work.title,
