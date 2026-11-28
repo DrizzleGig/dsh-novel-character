@@ -42,11 +42,34 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
   const projected = projectCardForBoundary(card, boundary);
   assert.deepEqual(projected.attributes.map((a) => a.key), ["identity"]);
   assert.deepEqual(projected.core.desires.map((d) => d.what), ["现在"]);
-  assert.deepEqual(projected.core.values, ["不欠人情"]);
+  assert.deepEqual(projected.core.values, []);
   assert.deepEqual(projected.voiceSamples.map((s) => s.text), ["你倒会挑。"]);
   assert.deepEqual(projected.behaviors.voice, []);
   assert.equal(projected.knowledge.boundary.readerThrough, 1);
   assert.equal(card.attributes.length, 2, "source card must not be mutated");
+
+  const withinBoundary = {
+    ...card,
+    source: { evidenceChapterIndex: 1 },
+    core: { ...card.core, values: ["不欠人情"] },
+    goals: ["把药铺开下去"],
+    secrets: ["信的事"],
+    relationships: [{ targetName: "阿沅", relation: "熟识" }],
+    behaviors: { voice: ["话短"], evidence: [{ chapterIndex: 1 }] },
+  };
+  const safe = projectCardForBoundary(withinBoundary, boundary);
+  assert.deepEqual(safe.core.values, ["不欠人情"]);
+  assert.deepEqual(safe.goals, ["把药铺开下去"]);
+  assert.deepEqual(safe.secrets, ["信的事"]);
+  assert.equal(safe.relationships.length, 1);
+  assert.deepEqual(safe.behaviors.voice, ["话短"]);
+
+  const beyondBoundary = { ...withinBoundary, source: { evidenceChapterIndex: 5 } };
+  const unsafe = projectCardForBoundary(beyondBoundary, boundary);
+  assert.deepEqual(unsafe.core.values, []);
+  assert.deepEqual(unsafe.goals, []);
+  assert.deepEqual(unsafe.secrets, []);
+  assert.deepEqual(unsafe.relationships, []);
 });
 
 test("author mode keeps the whole card and chapterIndexOf parses cNNNN", () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, rm, stat } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -100,6 +100,16 @@ test("store path guard rejects escaping the character root", async () => {
     const outside = path.join(dir, "outside.txt");
     await stat(dir).catch(() => undefined);
     assert.throws(() => store.p(outside), /路径|越界|outside/);
+    const linkRoot = store.p("characters");
+    await mkdir(linkRoot, { recursive: true });
+    const outsideDir = path.join(dir, "outside-dir");
+    await mkdir(outsideDir, { recursive: true });
+    try {
+      await symlink(outsideDir, path.join(linkRoot, "link"), "junction");
+      assert.throws(() => store.p("characters", "link", "x.txt"), /符号链接|路径/);
+    } catch (error) {
+      if (!/privilege|EPERM|EACCES/i.test(String(error?.message ?? error))) throw error;
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
