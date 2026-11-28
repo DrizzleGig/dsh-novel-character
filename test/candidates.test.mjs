@@ -35,4 +35,38 @@ test("isNameLike rejects pronouns and verb-like fragments", () => {
   assert.equal(isNameLike("他们"), false);
   assert.equal(isNameLike("说道"), false);
   assert.equal(isNameLike("他说道"), false);
+  assert.equal(isNameLike("一边"), false);
+  assert.equal(isNameLike("没好气的"), false);
+  assert.equal(isNameLike("唐三微"), false);
+});
+
+test("extractCandidates strips speech modifiers and rejects adverbial fragments", () => {
+  const raw = [
+    "唐三微笑道：“你好。”",
+    "唐三苦笑道：“不必。”",
+    "一边说道：“走吧。”",
+    "没好气的道：“随你。”",
+    "小舞说道：“等等。”",
+    "戴沐白说道：“出发。”",
+    "唐三淡然道：“不急。”",
+    "唐三正色道：“听我说。”",
+  ].join("\n");
+  const names = extractCandidates(splitChapters(raw)).map((c) => c.name);
+  assert.deepEqual(names.sort(), ["唐三", "戴沐白", "小舞"].sort());
+  assert.equal(names.includes("一边"), false);
+  assert.equal(names.includes("没好气的"), false);
+  assert.equal(names.includes("唐三微"), false);
+  assert.equal(names.includes("唐三苦"), false);
+});
+
+test("standalone-name filter removes verb fragments on a full book", () => {
+  const raw = [
+    "第一章 一", "", "唐三失笑道：“一。”", "唐三反问道：“二。”", "沉声喝道：“三。”", "听唐三说道：“四。”",
+    "第二章 二", "", "唐三，转身就走。",
+    "第三章 三", "", "唐三说道：“五。”",
+    "第四章 四", "", "雨夜的路很长。".repeat(300),
+  ].join("\n");
+  const names = extractCandidates(splitChapters(raw)).map((c) => c.name);
+  assert.ok(names.includes("唐三"));
+  for (const bad of ["唐三失", "唐三反", "沉声喝", "听唐三"]) assert.equal(names.includes(bad), false);
 });

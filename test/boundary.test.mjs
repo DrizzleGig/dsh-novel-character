@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { chapterIndexOf, effectiveChapterIndex, normalizeBoundary, projectCardForBoundary } from "../lib/mind/boundary.mjs";
+import { CharacterStore } from "../lib/store.mjs";
+import { CharacterService } from "../lib/character-service.mjs";
 
 test("normalizeBoundary fills reader/character/learned positions from legacy chapterIndex", () => {
   const boundary = normalizeBoundary({ mode: "reader", chapterIndex: 3 });
@@ -22,11 +27,13 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
     name: "沈砚",
     attributes: [
       { key: "identity", value: "药铺里的人", evidence: [{ chapterIndex: 1, quote: "药铺" }], confidence: 0.8 },
+      { key: "mixed", value: "由前文和后文共同推断", evidence: [{ chapterIndex: 1 }, { chapterIndex: 3 }], confidence: 0.8 },
       { key: "secret", value: "后文才揭晓", evidence: [{ chapterIndex: 3, quote: "秘密" }], confidence: 0.8 },
     ],
     core: {
       desires: [
         { what: "现在", evidence: [{ chapterIndex: 1 }] },
+        { what: "混合", evidence: [{ chapterIndex: 1 }, { chapterIndex: 3 }] },
         { what: "以后", evidence: [{ chapterIndex: 3 }] },
       ],
       values: ["不欠人情"],
@@ -46,7 +53,7 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
   assert.deepEqual(projected.voiceSamples.map((s) => s.text), ["你倒会挑。"]);
   assert.deepEqual(projected.behaviors.voice, []);
   assert.equal(projected.knowledge.boundary.readerThrough, 1);
-  assert.equal(card.attributes.length, 2, "source card must not be mutated");
+  assert.equal(card.attributes.length, 3, "source card must not be mutated");
 
   const withinBoundary = {
     ...card,
@@ -77,4 +84,29 @@ test("author mode keeps the whole card and chapterIndexOf parses cNNNN", () => {
   assert.equal(projectCardForBoundary(card, { mode: "author" }), card);
   assert.equal(chapterIndexOf("c0012"), 12);
   assert.equal(chapterIndexOf("bad"), null);
+});
+
+test("startSession defaults to all imported chapters and supports boundary changes", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-boundary-range-"));
+  try {
+    const store = new CharacterStore(dir);
+    const service = new CharacterService({ store });
+    const text = [
+      "第一章 药铺", "", "沈砚说道：“一。”",
+      "第二章 夜行", "", "沈砚说道：“二。”",
+      "第三章 城南", "", "沈砚说道：“三。”",
+    ].join("\n");
+    const imported = await service.importText({ title: "范围", text });
+    const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
+    const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
+    assert.equal(meta.boundary.readerThrough, 3);
+    assert.equal(meta.boundary.characterAt, 3);
+    const low = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 1 });
+    assert.equal(low.boundary.readerThrough, 1);
+    assert.equal(low.boundary.characterAt, 1);
+    const high = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 99 });
+    assert.equal(high.boundary.readerThrough, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

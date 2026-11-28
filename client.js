@@ -34,6 +34,10 @@ window.__ModuleLoader__.load({
         invoke("createCard", [param("options", obj)]),
         invoke("start", [param("options", obj)]),
         invoke("opening", [param("options", obj)]),
+        invoke("setBoundary", [param("options", obj)]),
+        invoke("getAvatar", [param("options", obj)]),
+        invoke("setAvatar", [param("options", obj)]),
+        invoke("removeAvatar", [param("options", obj)]),
         invoke("chat", [param("options", obj)]),
         invoke("chatStart", [param("options", obj)]),
         invoke("chatPoll", [param("options", obj)]),
@@ -44,7 +48,35 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.2.0";
+    const PANEL_VERSION = "0.3.0";
+    const THEMES = [
+      { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
+      { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
+      { id: "night", name: "夜雨", v: { l0: "#1d232a", l1: "#262e37", l2: "#202832", ink: "#e7edf3", muted: "#a7b4c1", faint: "#778696", line: "#3a4653", accent: "#7fb8a4" } },
+      { id: "sepia", name: "暖棕", v: { l0: "#f4ede2", l1: "#fffaf2", l2: "#ece0d0", ink: "#3d3128", muted: "#786658", faint: "#a08d7d", line: "#ddcdbb", accent: "#9a6846" } },
+      { id: "indigo", name: "黛蓝", v: { l0: "#eef1f6", l1: "#fbfcff", l2: "#e1e7f0", ink: "#253247", muted: "#5f6e84", faint: "#8e9cb0", line: "#ccd5e2", accent: "#4d6f9e" } },
+      { id: "forest", name: "墨绿", v: { l0: "#edf1ed", l1: "#f9fcf8", l2: "#dfe8df", ink: "#26352a", muted: "#586b5d", faint: "#879b8b", line: "#c8d6ca", accent: "#3f6f4d" } },
+      { id: "rose", name: "樱粉", v: { l0: "#faf0f1", l1: "#fffafb", l2: "#f3e2e5", ink: "#402d31", muted: "#82666c", faint: "#b0969b", line: "#e6ced3", accent: "#a95f70" } },
+      { id: "sand", name: "沙金", v: { l0: "#f7f3e9", l1: "#fffdf7", l2: "#eee7d6", ink: "#3b3528", muted: "#766d59", faint: "#a29984", line: "#ded4bf", accent: "#9b7b3e" } },
+      { id: "slate", name: "雾灰", v: { l0: "#f0f2f3", l1: "#fbfcfc", l2: "#e4e8ea", ink: "#293136", muted: "#626e75", faint: "#919ca2", line: "#ccd4d8", accent: "#506d78" } },
+      { id: "plum", name: "紫檀", v: { l0: "#f3eff4", l1: "#fcfafe", l2: "#e8e1ec", ink: "#352b3b", muted: "#6f6078", faint: "#9c8ba5", line: "#d6cadb", accent: "#735287" } },
+      { id: "ocean", name: "海盐", v: { l0: "#edf5f7", l1: "#f9fdff", l2: "#dfecef", ink: "#22363b", muted: "#567078", faint: "#879ea4", line: "#c6dade", accent: "#3e7b86" } },
+      { id: "mono", name: "墨白", v: { l0: "#f5f5f5", l1: "#ffffff", l2: "#e9e9e9", ink: "#1f1f1f", muted: "#666666", faint: "#999999", line: "#d6d6d6", accent: "#444444" } },
+    ];
+    const AVATAR_STYLES = [
+      { id: "ink", name: "墨", bg: "#2f3a36", fg: "#f4f1e8" },
+      { id: "moon", name: "月", bg: "#3f4c63", fg: "#eef3ff" },
+      { id: "bamboo", name: "竹", bg: "#3f6247", fg: "#f1f8ec" },
+      { id: "fox", name: "狐", bg: "#8a4e35", fg: "#fff3e8" },
+      { id: "crane", name: "鹤", bg: "#6b6257", fg: "#fffaf0" },
+      { id: "mountain", name: "山", bg: "#4a4f5c", fg: "#eef0f5" },
+    ];
+    const KAOMOJI = [
+      "(｡･ω･｡)", "（￣▽￣）", "(╯°□°）╯", "ヽ(￣▽￣)ノ", "(；′⌒`)", "(・∀・)", "(๑•̀ㅂ•́)و✧",
+      "orz", "_(:з」∠)_", "(。-ω-)zzz", "（；´д｀）ゞ", "(´･_･`)", "(￣^￣)", "ヽ(´ー｀)ノ",
+      "(｀∀´)Ψ", "(=ﾟωﾟ)ﾉ", "(๑´ㅂ`๑)", "(*/ω＼*)", "(ノಠ益ಠ)ノ", "┑(￣Д ￣)┍",
+    ];
+    const EMOJI = ["😀", "😌", "😏", "😶", "😑", "🙂", "😮", "😢", "😤", "😴", "🤔", "🙃", "👀", "🌧️", "🌙", "🍵", "🕯️", "📜", "🗡️", "🌸", "🍂", "🪶", "🫧", "✨"];
     const C = {
       bg: "var(--dsw-alias-bg-l0,#f7f6f2)",      card: "var(--dsw-alias-bg-l1,#ffffff)",
       soft: "var(--dsw-alias-bg-l2,#f1efe9)",
@@ -113,6 +145,14 @@ window.__ModuleLoader__.load({
       const [chatSessionId, setChatSessionId] = React.useState("");
       const [chatTitle, setChatTitle] = React.useState("");
       const [operationId, setOperationId] = React.useState("");
+      const [themeId, setThemeId] = React.useState(() => {
+        try { return window.localStorage.getItem("dsh-novel-character.theme") || "paper"; } catch { return "paper"; }
+      });
+      const [memoryChapter, setMemoryChapter] = React.useState(1);
+      const [chatBoundary, setChatBoundary] = React.useState(1);
+      const [avatars, setAvatars] = React.useState({});
+      const [avatarEditor, setAvatarEditor] = React.useState("");
+      const [showEmoji, setShowEmoji] = React.useState(false);
       const [messages, setMessages] = React.useState([]);
       const [inputText, setInputText] = React.useState("");
       const chatRef = React.useRef(null);
@@ -153,6 +193,29 @@ window.__ModuleLoader__.load({
       }, []);
 
       React.useEffect(() => { load(); }, [load]);
+      React.useEffect(() => {
+        const work = data?.works?.find((w) => w.workId === workId);
+        if (work?.chapterCount) setMemoryChapter(work.chapterCount);
+      }, [workId]);
+      React.useEffect(() => {
+        try { window.localStorage.setItem("dsh-novel-character.theme", themeId); } catch { /* ignore */ }
+      }, [themeId]);
+      React.useEffect(() => {
+        let cancelled = false;
+        const cards = data?.characters ?? [];
+        if (!remote || !sessionId || !cards.length) return undefined;
+        Promise.all(cards.map(async (card) => {
+          try {
+            const value = unwrap(await remote.getAvatar(sessionId, { characterId: card.characterId }));
+            return [card.characterId, value];
+          } catch {
+            return [card.characterId, null];
+          }
+        })).then((entries) => {
+          if (!cancelled) setAvatars(Object.fromEntries(entries.filter((entry) => entry[1])));
+        });
+        return () => { cancelled = true; };
+      }, [data?.characters, remote, sessionId]);
       React.useEffect(() => {
         const el = chatRef.current;
         if (el) el.scrollTop = el.scrollHeight;
@@ -233,15 +296,54 @@ window.__ModuleLoader__.load({
       }, deepCard ? `角色卡「${name}」已深度生成；点「开始对话」。` : `角色卡「${name}」已建好；点「开始对话」。`);
 
       const doStart = (character) => run(async () => {
-        const started = unwrap(await remote.start(sessionId, { workId, characterId: character.characterId }));
+        const chapter = Math.max(1, Number(memoryChapter) || 1);
+        const started = unwrap(await remote.start(sessionId, {
+          workId,
+          characterId: character.characterId,
+          boundary: { mode: "reader", readerThrough: chapter, characterAt: chapter },
+        }));
         const chatSession = started.session;
         setChatSessionId(chatSession.sessionId);
         setChatTitle(character.name);
+        setChatBoundary(Number(chatSession.boundary?.readerThrough ?? chapter));
         setMessages([]);
         const opened = unwrap(await remote.opening(sessionId, { chatSessionId: chatSession.sessionId }));
         setMessages([{ role: "assistant", text: opened.text, scene: opened.scene }]);
         return started;
       }, "");
+
+      const doApplyBoundary = () => run(async () => {
+        if (!chatSessionId) return null;
+        const chapter = Math.max(1, Number(memoryChapter) || 1);
+        const updated = unwrap(await remote.setBoundary(sessionId, { chatSessionId, chapterIndex: chapter }));
+        setChatBoundary(Number(updated.boundary?.readerThrough ?? chapter));
+        return updated;
+      }, `记忆范围已调整到第 ${Math.max(1, Number(memoryChapter) || 1)} 章；从下一条消息开始生效。`);
+
+      const loadAvatar = async (characterId) => {
+        const value = unwrap(await remote.getAvatar(sessionId, { characterId }));
+        setAvatars((old) => ({ ...old, [characterId]: value }));
+      };
+
+      const doSetAvatar = (characterId, file) => run(async () => {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("头像图片上限 2 MB。");
+        await remote.setAvatar(sessionId, { characterId, dataBase64: toBase64(bytes), mime: file.type || "image/png" });
+        await loadAvatar(characterId);
+        return true;
+      }, "头像已更新。");
+
+      const doBuiltinAvatar = (characterId, style) => run(async () => {
+        await remote.setAvatar(sessionId, { characterId, builtinStyle: style });
+        await loadAvatar(characterId);
+        return true;
+      }, "内置形象已更新。");
+
+      const doRemoveAvatar = (characterId) => run(async () => {
+        await remote.removeAvatar(sessionId, { characterId });
+        await loadAvatar(characterId);
+        return true;
+      }, "头像已清除。");
 
       const doSend = () => run(async () => {
         const message = inputText.trim();
@@ -287,15 +389,42 @@ window.__ModuleLoader__.load({
       }, mode === "forget" ? "已重置对话与关系记忆。" : "已清空对话，角色卡保留。");
 
       const works = data?.works ?? [];
+      const activeWork = works.find((w) => w.workId === workId);
+      const maxChapter = Math.max(1, Number(activeWork?.chapterCount) || 1);
+      const theme = THEMES.find((item) => item.id === themeId) ?? THEMES[0];
+      const themeVars = {
+        "--dsw-alias-bg-l0": theme.v.l0,
+        "--dsw-alias-bg-l1": theme.v.l1,
+        "--dsw-alias-bg-l2": theme.v.l2,
+        "--dsw-alias-label-primary": theme.v.ink,
+        "--dsw-alias-label-secondary": theme.v.muted,
+        "--dsw-alias-label-tertiary": theme.v.faint,
+        "--dsw-alias-border-l1": theme.v.line,
+        "--dsw-alias-brand-primary": theme.v.accent,
+      };
       const characters = (data?.characters ?? []).filter((c) => !workId || c.workId === workId);
 
       if (phase === "loading") return h("div", { style: S.root }, h("div", { style: S.empty }, "正在打开角色面板…"));
       if (phase === "error") return h("div", { style: S.root }, h("div", { style: S.head }, h("div", { style: S.title }, "角色")), h("div", { style: S.error }, error));
 
-      return h("div", { style: S.root },
+      const Avatar = ({ character, size = 34 }) => {
+        const info = avatars[character.characterId];
+        const meta = info?.meta ?? character.avatar;
+        const style = AVATAR_STYLES.find((item) => item.id === meta?.style) ?? AVATAR_STYLES[0];
+        const box = { width: size, height: size, borderRadius: "50%", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: style.bg, color: style.fg, fontWeight: 700, fontSize: Math.max(12, size * 0.4) };
+        if (info?.dataUrl) return h("img", { src: info.dataUrl, alt: character.name, style: { ...box, objectFit: "cover" } });
+        return h("div", { style: box, title: "内置形象" }, String(character.name ?? "?").slice(0, 1));
+      };
+
+      return h("div", { style: { ...S.root, ...themeVars } },
         h("div", { style: S.head },
           h("div", { style: S.title }, "书中人",
             h("span", { style: { color: C.faint, fontSize: 10.5, fontWeight: 400, marginLeft: 6 } }, `v${PANEL_VERSION}`)),
+          h("select", {
+            value: themeId, title: "底色",
+            style: { ...S.input, width: 74, padding: "4px 5px", marginLeft: "auto", fontSize: 11 },
+            onChange: (e) => setThemeId(e.target.value),
+          }, THEMES.map((item) => h("option", { key: item.id, value: item.id }, item.name))),
           h("button", { type: "button", style: S.ghost, onClick: () => load(workId), disabled: busy, title: "刷新" }, "刷新"),
         ),
         h("div", { style: S.sub }, "导入一本小说，选一个人物；他会带着原著的记忆、口吻与边界跟你说话。聊天不会改动正文。"),
@@ -366,19 +495,54 @@ window.__ModuleLoader__.load({
             h("span", { style: { color: C.muted, fontSize: 11.5 } }, `${characters.length} 张卡`),
             h("button", { type: "button", style: { ...S.ghost, marginLeft: "auto" }, disabled: busy || !workId, onClick: () => loadCandidates(workId) }, "候选角色"),
           ),
+          h("div", { style: { ...S.row, margin: "4px 0 8px" } },
+            h("span", { style: { color: C.muted, fontSize: 11.5 } }, "记忆到第"),
+            h("input", {
+              type: "number", min: 1, max: maxChapter, value: memoryChapter,
+              style: { ...S.input, width: 66, padding: "5px 7px" },
+              onChange: (e) => setMemoryChapter(Math.max(1, Math.min(maxChapter, Number(e.target.value) || 1))),
+            }),
+            h("span", { style: { color: C.muted, fontSize: 11.5 } }, `章 / 共 ${maxChapter} 章`),
+            chatSessionId ? h("button", { type: "button", style: S.ghost, disabled: busy, onClick: doApplyBoundary }, "应用") : null,
+          ),
+          chatSessionId ? h("div", { style: { color: C.faint, fontSize: 10.5, marginBottom: 6 } }, `当前生效：第 ${chatBoundary} 章；调整从下一条消息开始。`) : null,
           !characters.length ? h("div", { style: S.empty }, "还没有角色卡。先导入作品，点「候选角色」，再点一个名字建卡。") : null,
           characters.map((c) => h("div", { key: c.characterId, style: { borderTop: `1px solid ${C.line}`, padding: "8px 0" } },
             h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+              h(Avatar, { character: c, size: 38 }),
               h("div", { style: { flex: 1 } },
                 h("div", { style: { fontWeight: 600 } }, c.name),
                 h("div", { style: { color: C.muted, fontSize: 11.5 } }, `${c.role}${c.aliases?.length ? ` · ${c.aliases.join("、")}` : ""}`)),
+              h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => setAvatarEditor((current) => current === c.characterId ? "" : c.characterId) }, "形象"),
               h("button", { type: "button", style: S.primary, disabled: busy, onClick: () => doStart(c) }, "开始对话"),
             ),
+            avatarEditor === c.characterId ? h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 8, marginTop: 8 } },
+              h("div", { style: { color: C.muted, fontSize: 11.5, marginBottom: 6 } }, "内置形象"),
+              h("div", { style: S.row }, AVATAR_STYLES.map((style) => h("button", {
+                key: style.id, type: "button", title: style.name, disabled: busy,
+                style: { width: 30, height: 30, borderRadius: "50%", border: `1px solid ${C.line}`, background: style.bg, color: style.fg, cursor: "pointer", fontWeight: 700 },
+                onClick: () => doBuiltinAvatar(c.characterId, style.id),
+              }, style.name))),
+              h("div", { style: { ...S.row, marginTop: 8 } },
+                h("label", { style: { ...S.ghost, cursor: busy ? "default" : "pointer" } }, "上传图片",
+                  h("input", {
+                    type: "file", accept: "image/png,image/jpeg,image/webp", style: { display: "none" }, disabled: busy,
+                    onChange: (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) doSetAvatar(c.characterId, file);
+                    },
+                  })),
+                h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doRemoveAvatar(c.characterId) }, "清除"),
+                h("span", { style: { color: C.faint, fontSize: 10.5 } }, "仅存本机；图片 ≤ 2 MB"),
+              ),
+            ) : null,
           )),
         ),
 
         chatSessionId ? h("div", { style: S.card },
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
+            h(Avatar, { character: characters.find((c) => c.name === chatTitle) ?? { characterId: "", name: chatTitle }, size: 28 }),
             h("div", { style: { fontWeight: 600, flex: 1 } }, `与 ${chatTitle} 的对话`),
             operationId ? h("button", { type: "button", style: S.ghost, onClick: doStop }, "停止") : null,
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("dialogue") }, "清空对话"),
@@ -389,6 +553,7 @@ window.__ModuleLoader__.load({
             busy ? h("div", { style: { ...S.bubble(false), color: C.muted } }, "……") : null,
           ),
           h("div", { style: { ...S.row, marginTop: 8 } },
+            h("button", { type: "button", style: { ...S.ghost, padding: "5px 8px" }, title: "颜文字/表情", onClick: () => setShowEmoji((value) => !value) }, "☺"),
             h("input", {
               style: { ...S.input, flex: 1 }, value: inputText, placeholder: "说点什么……",
               onChange: (e) => setInputText(e.target.value),
@@ -396,6 +561,14 @@ window.__ModuleLoader__.load({
             }),
             h("button", { type: "button", style: S.primary, disabled: busy || !inputText.trim(), onClick: doSend }, busy ? "…" : "说"),
           ),
+          showEmoji ? h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 8, marginTop: 6 } },
+            h("div", { style: { color: C.muted, fontSize: 11, marginBottom: 5 } }, "表情"),
+            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 } },
+              EMOJI.map((emoji) => h("button", { key: emoji, type: "button", style: { border: 0, background: "transparent", fontSize: 17, cursor: "pointer", padding: 2 }, onClick: () => setInputText((value) => value + emoji) }, emoji))),
+            h("div", { style: { color: C.muted, fontSize: 11, marginBottom: 5 } }, "颜文字"),
+            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 4 } },
+              KAOMOJI.map((item) => h("button", { key: item, type: "button", style: { ...S.ghost, fontSize: 11, padding: "3px 6px" }, onClick: () => setInputText((value) => value + item) }, item))),
+          ) : null,
           h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "这是虚构角色互动；记忆只存在本机 .dsh-novel-character/。"),
         ) : null,
 
