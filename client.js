@@ -343,26 +343,6 @@ window.__ModuleLoader__.load({
         setAvatars((old) => ({ ...old, [characterId]: value }));
       };
 
-      const doSetAvatar = (characterId, file) => run(async () => {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("头像图片上限 2 MB。");
-        await remote.setAvatar(sessionId, { characterId, dataBase64: toBase64(bytes), mime: file.type || "image/png" });
-        await loadAvatar(characterId);
-        return true;
-      }, "头像已更新。");
-
-      const doBuiltinAvatar = (characterId, style) => run(async () => {
-        await remote.setAvatar(sessionId, { characterId, builtinStyle: style });
-        await loadAvatar(characterId);
-        return true;
-      }, "内置形象已更新。");
-
-      const doRemoveAvatar = (characterId) => run(async () => {
-        await remote.removeAvatar(sessionId, { characterId });
-        await loadAvatar(characterId);
-        return true;
-      }, "头像已清除。");
-
       const doSend = () => run(async () => {
         const message = inputText.trim();
         if (!message || !chatSessionId) return null;
