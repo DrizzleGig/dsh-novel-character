@@ -77,6 +77,13 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
   assert.deepEqual(unsafe.goals, []);
   assert.deepEqual(unsafe.secrets, []);
   assert.deepEqual(unsafe.relationships, []);
+
+  const clamped = projectCardForBoundary(
+    { attributes: [{ key: "future", evidence: [{ chapterIndex: 6 }] }, { key: "invalid", evidence: [{ chapterId: "nope" }] }] },
+    { mode: "reader", readerThrough: 99, characterAt: 99 },
+    5,
+  );
+  assert.deepEqual(clamped.attributes, []);
 });
 
 test("author mode keeps the whole card and chapterIndexOf parses cNNNN", () => {
@@ -102,9 +109,10 @@ test("startSession defaults to all imported chapters and supports boundary chang
     assert.equal(meta.boundary.readerThrough, 3);
     assert.equal(meta.boundary.characterAt, 3);
     const low = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 1 });
-    assert.equal(low.boundary.readerThrough, 1);
     assert.equal(low.boundary.characterAt, 1);
+    assert.equal(low.boundary.readerThrough, 3);
     const high = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 99 });
+    assert.equal(high.boundary.characterAt, 3);
     assert.equal(high.boundary.readerThrough, 3);
   } finally {
     await rm(dir, { recursive: true, force: true });

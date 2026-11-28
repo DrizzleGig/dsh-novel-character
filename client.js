@@ -144,6 +144,7 @@ window.__ModuleLoader__.load({
       const [importPath, setImportPath] = React.useState("");
       const [chatSessionId, setChatSessionId] = React.useState("");
       const [chatTitle, setChatTitle] = React.useState("");
+      const [chatCharacterId, setChatCharacterId] = React.useState("");
       const [operationId, setOperationId] = React.useState("");
       const [themeId, setThemeId] = React.useState(() => {
         try { return window.localStorage.getItem("dsh-novel-character.theme") || "paper"; } catch { return "paper"; }
@@ -270,7 +271,7 @@ window.__ModuleLoader__.load({
 
       const pickWork = (id) => {
         setWorkId(id);
-        setChatSessionId(""); setMessages([]); setChatTitle("");
+        setChatSessionId(""); setChatCharacterId(""); setMessages([]); setChatTitle("");
         loadCandidates(id);
       };
 
@@ -297,15 +298,18 @@ window.__ModuleLoader__.load({
 
       const doStart = (character) => run(async () => {
         const chapter = Math.max(1, Number(memoryChapter) || 1);
+        const work = data?.works?.find((item) => item.workId === workId);
+        const maxImported = Math.max(1, Number(work?.chapterCount) || chapter);
         const started = unwrap(await remote.start(sessionId, {
           workId,
           characterId: character.characterId,
-          boundary: { mode: "reader", readerThrough: chapter, characterAt: chapter },
+          boundary: { mode: "reader", readerThrough: maxImported, characterAt: chapter },
         }));
         const chatSession = started.session;
         setChatSessionId(chatSession.sessionId);
         setChatTitle(character.name);
-        setChatBoundary(Number(chatSession.boundary?.readerThrough ?? chapter));
+        setChatCharacterId(character.characterId);
+        setChatBoundary(Number(chatSession.boundary?.characterAt ?? chapter));
         setMessages([]);
         const opened = unwrap(await remote.opening(sessionId, { chatSessionId: chatSession.sessionId }));
         setMessages([{ role: "assistant", text: opened.text, scene: opened.scene }]);
@@ -316,9 +320,9 @@ window.__ModuleLoader__.load({
         if (!chatSessionId) return null;
         const chapter = Math.max(1, Number(memoryChapter) || 1);
         const updated = unwrap(await remote.setBoundary(sessionId, { chatSessionId, chapterIndex: chapter }));
-        setChatBoundary(Number(updated.boundary?.readerThrough ?? chapter));
+        setChatBoundary(Number(updated.boundary?.characterAt ?? chapter));
         return updated;
-      }, `记忆范围已调整到第 ${Math.max(1, Number(memoryChapter) || 1)} 章；从下一条消息开始生效。`);
+      }, `记忆范围已调整到第 ${Math.max(1, Number(memoryChapter) || 1)} 章；从下一条消息开始生效。历史消息仍保留，无法保证其中没有更高章节信息。`);
 
       const loadAvatar = async (characterId) => {
         const value = unwrap(await remote.getAvatar(sessionId, { characterId }));
@@ -496,7 +500,7 @@ window.__ModuleLoader__.load({
             h("button", { type: "button", style: { ...S.ghost, marginLeft: "auto" }, disabled: busy || !workId, onClick: () => loadCandidates(workId) }, "候选角色"),
           ),
           h("div", { style: { ...S.row, margin: "4px 0 8px" } },
-            h("span", { style: { color: C.muted, fontSize: 11.5 } }, "记忆到第"),
+            h("span", { style: { color: C.muted, fontSize: 11.5 } }, "角色记忆到第"),
             h("input", {
               type: "number", min: 1, max: maxChapter, value: memoryChapter,
               style: { ...S.input, width: 66, padding: "5px 7px" },
@@ -542,7 +546,7 @@ window.__ModuleLoader__.load({
 
         chatSessionId ? h("div", { style: S.card },
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
-            h(Avatar, { character: characters.find((c) => c.name === chatTitle) ?? { characterId: "", name: chatTitle }, size: 28 }),
+            h(Avatar, { character: characters.find((c) => c.characterId === chatCharacterId) ?? { characterId: chatCharacterId, name: chatTitle }, size: 28 }),
             h("div", { style: { fontWeight: 600, flex: 1 } }, `与 ${chatTitle} 的对话`),
             operationId ? h("button", { type: "button", style: S.ghost, onClick: doStop }, "停止") : null,
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("dialogue") }, "清空对话"),

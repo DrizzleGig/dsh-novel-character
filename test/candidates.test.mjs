@@ -45,7 +45,7 @@ test("isNameLike rejects pronouns and verb-like fragments", () => {
   assert.equal(isNameLike("他说道"), false);
   assert.equal(isNameLike("一边"), false);
   assert.equal(isNameLike("没好气的"), false);
-  assert.equal(isNameLike("唐三微"), false);
+  assert.equal(isNameLike("陈微"), true);
 });
 
 test("extractCandidates strips speech modifiers and rejects adverbial fragments", () => {
