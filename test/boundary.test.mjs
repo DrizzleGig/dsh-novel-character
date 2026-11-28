@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chapterIndexOf, effectiveChapterIndex, normalizeBoundary, projectCardForBoundary } from "../lib/mind/boundary.mjs";
+
+test("normalizeBoundary fills reader/character/learned positions from legacy chapterIndex", () => {
+  const boundary = normalizeBoundary({ mode: "reader", chapterIndex: 3 });
+  assert.equal(boundary.readerThrough, 3);
+  assert.equal(boundary.characterAt, 3);
+  assert.equal(boundary.learnedAt, 3);
+  assert.equal(boundary.chapterIndex, 3);
+});
+
+test("effectiveChapterIndex takes the earlier of reader and character positions", () => {
+  assert.equal(effectiveChapterIndex({ mode: "reader", readerThrough: 8, characterAt: 2 }), 2);
+  assert.equal(effectiveChapterIndex({ mode: "reader", readerThrough: 2, characterAt: 8 }), 2);
+  assert.equal(effectiveChapterIndex({ mode: "author", readerThrough: 2, characterAt: 2 }, 8), 8);
+  assert.equal(effectiveChapterIndex({ mode: "reader", readerThrough: 3, characterAt: 3 }, 8), 3);
+});
+
+test("projectCardForBoundary drops future evidence, voice samples and core items", () => {
+  const card = {
+    name: "沈砚",
+    attributes: [
+      { key: "identity", value: "药铺里的人", evidence: [{ chapterIndex: 1, quote: "药铺" }], confidence: 0.8 },
+      { key: "secret", value: "后文才揭晓", evidence: [{ chapterIndex: 3, quote: "秘密" }], confidence: 0.8 },
+    ],
+    core: {
+      desires: [
+        { what: "现在", evidence: [{ chapterIndex: 1 }] },
+        { what: "以后", evidence: [{ chapterIndex: 3 }] },
+      ],
+      values: ["不欠人情"],
+    },
+    voiceSamples: [
+      { text: "你倒会挑。", chapterId: "c0001" },
+      { text: "后文台词", chapterId: "c0003" },
+    ],
+    knowledge: { boundary: { chapterIndex: 1 } },
+  };
+  const boundary = normalizeBoundary({ mode: "reader", readerThrough: 3, characterAt: 1 });
+  const projected = projectCardForBoundary(card, boundary);
+  assert.deepEqual(projected.attributes.map((a) => a.key), ["identity"]);
+  assert.deepEqual(projected.core.desires.map((d) => d.what), ["现在"]);
+  assert.deepEqual(projected.core.values, ["不欠人情"]);
+  assert.deepEqual(projected.voiceSamples.map((s) => s.text), ["你倒会挑。"]);
+  assert.equal(projected.knowledge.boundary.readerThrough, 1);
+  assert.equal(card.attributes.length, 2, "source card must not be mutated");
+});
+
+test("author mode keeps the whole card and chapterIndexOf parses cNNNN", () => {
+  const card = { attributes: [{ key: "a", evidence: [{ chapterIndex: 9 }] }], voiceSamples: [{ text: "x", chapterId: "c0009" }] };
+  assert.equal(projectCardForBoundary(card, { mode: "author" }), card);
+  assert.equal(chapterIndexOf("c0012"), 12);
+  assert.equal(chapterIndexOf("bad"), null);
+});
