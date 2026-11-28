@@ -11,7 +11,7 @@ import { CharacterStore } from "./lib/store.mjs";
 import { CharacterService } from "./lib/character-service.mjs";
 
 export const name = "novel-character";
-export const inject = ["tools", "llm"];
+export const inject = ["tools", "llm", "agentDefaultModel"];
 
 const output = {
   schema: { type: "object", additionalProperties: true },

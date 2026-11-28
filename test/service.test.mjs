@@ -37,6 +37,8 @@ test("service imports, builds a draft card, chats and resets", async () => {
     const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
     assert.equal(card.name, "沈砚");
     assert.ok(card.voiceSamples.length >= 1);
+    assert.ok(card.voiceSamples.some((s) => s.text.includes("这药不对")));
+    assert.ok(!card.voiceSamples.some((s) => s.text.includes("你倒会挑")), "must not attribute 阿沅's line to 沈砚");
 
     const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
     const result = await service.chat({ sessionId: meta.sessionId, message: "你叫什么？" });
@@ -51,6 +53,16 @@ test("service imports, builds a draft card, chats and resets", async () => {
     const state = await store.getMindState(meta.sessionId);
     assert.ok(state);
     assert.ok(state.trust >= 0 && state.trust <= 100);
+
+    const reflection = await service.reflect(meta.sessionId, {
+      reflect: async () => {
+        throw new Error("simulated reflection failure");
+      },
+    });
+    assert.equal(reflection.degraded, true);
+    const memory = await store.getMemory(meta.sessionId);
+    assert.ok(memory.episodes.length >= 1, "fallback reflection must still record an episode");
+    assert.match(memory.episodes[0].text, /对方说/);
 
     await store.resetSession(meta.sessionId, "dialogue");
     const after = await store.readTurns(meta.sessionId);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyMindToState, normalizeMind } from "../lib/mind/engine.mjs";
+import { applyMindToState, fallbackMind, normalizeMind } from "../lib/mind/engine.mjs";
 import { initiativeCoolingDown, noteInitiative } from "../lib/mind/state.mjs";
 import { buildMindMessages, buildReplyMessages } from "../lib/mind/prompt.mjs";
 
@@ -73,6 +73,16 @@ test("initiative cooldown and counting work", () => {
   assert.equal(initiativeCoolingDown(after, 6), true);
   const paused = { ...after, initiative: { ...after.initiative, paused: true } };
   assert.equal(initiativeCoolingDown(paused, 99), true);
+});
+
+test("fallbackMind never invents state changes and keeps the chat alive", () => {
+  const mind = fallbackMind({ userMessage: "你爹在哪？" });
+  assert.equal(mind.intention.move, "ask_back");
+  assert.equal(mind.appraisal.trust, 0);
+  assert.equal(mind.appraisal.moodIntensity, 0);
+  assert.equal(mind.guard.oocRisk, "low");
+  const angry = fallbackMind({ userMessage: "别问了，走开。" });
+  assert.equal(angry.intention.move, "deflect");
 });
 
 test("reply prompt puts the inner state at the tail, near the user message", () => {
