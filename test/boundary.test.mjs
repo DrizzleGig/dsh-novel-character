@@ -6,6 +6,7 @@ import test from "node:test";
 import { chapterIndexOf, effectiveChapterIndex, normalizeBoundary, projectCardForBoundary } from "../lib/mind/boundary.mjs";
 import { CharacterStore } from "../lib/store.mjs";
 import { CharacterService } from "../lib/character-service.mjs";
+import { FakeMindEngine } from "../lib/mind/engine.mjs";
 
 test("normalizeBoundary fills reader/character/learned positions from legacy chapterIndex", () => {
   const boundary = normalizeBoundary({ mode: "reader", chapterIndex: 3 });
@@ -116,6 +117,32 @@ test("startSession defaults to all imported chapters and supports boundary chang
     assert.equal(high.boundary.characterAt, 3);
     assert.equal(high.boundary.readerThrough, 3);
     assert.equal(high.contextEpoch, 2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("lowering the character boundary starts a new context epoch", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-boundary-epoch-"));
+  try {
+    const store = new CharacterStore(dir);
+    const service = new CharacterService({ store, engine: new FakeMindEngine({ replies: ["一。", "二。"] }) });
+    const text = [
+      "第一章 一", "", "沈砚说道：“一。”",
+      "第二章 二", "", "沈砚说道：“二。”",
+      "第三章 三", "", "沈砚说道：“三。”",
+    ].join("\n");
+    const imported = await service.importText({ title: "epoch", text });
+    const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
+    const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
+    await service.chat({ sessionId: meta.sessionId, message: "先说一句。" });
+    const lowered = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 1 });
+    assert.equal(lowered.contextEpoch, 2);
+    await service.chat({ sessionId: meta.sessionId, message: "重新开始。" });
+    const { turns } = await store.readTurns(meta.sessionId);
+    assert.equal(turns.length, 4);
+    assert.equal(turns[0].epoch, 1);
+    assert.equal(turns[2].epoch, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
