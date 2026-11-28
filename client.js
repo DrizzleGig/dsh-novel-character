@@ -29,6 +29,7 @@ window.__ModuleLoader__.load({
         invoke("status", []),
         invoke("importText", [param("options", obj)]),
         invoke("importFile", [param("options", obj)]),
+        invoke("importPath", [param("options", obj)]),
         invoke("candidates", [param("options", obj)]),
         invoke("createCard", [param("options", obj)]),
         invoke("start", [param("options", obj)]),
@@ -101,6 +102,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false);
       const [importTitle, setImportTitle] = React.useState("");
       const [importText, setImportText] = React.useState("");
+      const [importPath, setImportPath] = React.useState("");
       const [chatSessionId, setChatSessionId] = React.useState("");
       const [chatTitle, setChatTitle] = React.useState("");
       const [messages, setMessages] = React.useState([]);
@@ -120,6 +122,27 @@ window.__ModuleLoader__.load({
           setError(e instanceof Error ? e.message : String(e));
         }
       }, [remote, sessionId]);
+
+      const mergeLocalWork = React.useCallback((r) => {
+        if (!r?.workId) return;
+        setWorkId(r.workId);
+        setData((old) => {
+          const works = old?.works ?? [];
+          if (works.some((w) => w.workId === r.workId)) return old;
+          return {
+            ...(old ?? {}),
+            works: [
+              {
+                workId: r.workId,
+                title: r.title ?? "未命名作品",
+                chapterCount: r.chapterCount ?? 0,
+                wordCount: r.wordCount ?? 0,
+              },
+              ...works,
+            ],
+          };
+        });
+      }, []);
 
       React.useEffect(() => { load(); }, [load]);
       React.useEffect(() => {
@@ -142,7 +165,9 @@ window.__ModuleLoader__.load({
       const doImport = () => run(async () => {
         if (!importText.trim()) throw new Error("先粘贴或选择一个 TXT/MD/EPUB/DOCX 文件。");
         const r = unwrap(await remote.importText(sessionId, { title: importTitle.trim() || "未命名作品", text: importText }));
-        setCandidates(r.candidates ?? []);
+        if (!r?.workId) throw new Error("导入返回为空：前端与 Host 版本可能不一致。请点「刷新」，或重装插件后再试。");
+        setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
+        mergeLocalWork(r);
         setImportText(""); setImportTitle("");
         await load(r.workId);
         return r;
@@ -158,7 +183,9 @@ window.__ModuleLoader__.load({
             fileName: file.name,
             dataBase64,
           }));
-          setCandidates(r.candidates ?? []);
+          if (!r?.workId) throw new Error("文件导入返回为空：请点「刷新」，或重装插件后再试；也可以先把 TXT 内容粘贴到正文框导入。");
+          setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
+          mergeLocalWork(r);
           setImportTitle("");
           await load(r.workId);
           return r;
@@ -175,6 +202,21 @@ window.__ModuleLoader__.load({
         setChatSessionId(""); setMessages([]); setChatTitle("");
         loadCandidates(id);
       };
+
+      const doImportPath = () => run(async () => {
+        const filePath = importPath.trim();
+        if (!filePath) throw new Error("先填本机文件路径，例如 D:\\books\\book.epub。");
+        const r = unwrap(await remote.importPath(sessionId, {
+          title: importTitle.trim() || filePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, ""),
+          path: filePath,
+        }));
+        if (!r?.workId) throw new Error("路径导入返回为空：请点「刷新」，或重装插件后再试。");
+        setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
+        mergeLocalWork(r);
+        setImportPath("");
+        await load(r.workId);
+        return r;
+      }, "导入完成；勾一个候选角色，建卡后就能开聊。");
 
       const doCreateCard = (name) => run(async () => {
         const r = unwrap(await remote.createCard(sessionId, { workId, name, deep: deepCard }));
@@ -243,6 +285,14 @@ window.__ModuleLoader__.load({
             }),
             h("button", { type: "button", style: S.primary, disabled: busy, onClick: doImport }, busy ? "导入中…" : "导入作品"),
           ),
+          h("div", { style: S.label }, "或本机文件路径（TXT/MD/EPUB/DOCX；大文件推荐这个）"),
+          h("div", { style: S.row },
+            h("input", {
+              style: { ...S.input, flex: 1 }, value: importPath, placeholder: "D:\\books\\book.epub",
+              onChange: (e) => setImportPath(e.target.value),
+            }),
+            h("button", { type: "button", style: S.primary, disabled: busy, onClick: doImportPath }, busy ? "…" : "从路径导入"),
+          ),
         ) : null,
 
         works.length ? h("div", { style: S.card },
@@ -277,6 +327,7 @@ window.__ModuleLoader__.load({
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 4 } },
             h("div", { style: { fontWeight: 600 } }, "人物"),
             h("span", { style: { color: C.muted, fontSize: 11.5 } }, `${characters.length} 张卡`),
+            h("button", { type: "button", style: { ...S.ghost, marginLeft: "auto" }, disabled: busy || !workId, onClick: () => loadCandidates(workId) }, "候选角色"),
           ),
           !characters.length ? h("div", { style: S.empty }, "还没有角色卡。先导入作品，点「候选角色」，再点一个名字建卡。") : null,
           characters.map((c) => h("div", { key: c.characterId, style: { borderTop: `1px solid ${C.line}`, padding: "8px 0" } },
