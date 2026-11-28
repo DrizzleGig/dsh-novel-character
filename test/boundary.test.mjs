@@ -134,7 +134,26 @@ test("lowering the character boundary starts a new context epoch", async () => {
     ].join("\n");
     const imported = await service.importText({ title: "epoch", text });
     const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
-    const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
+    await store.saveCharacterMemory(card.characterId, {
+      schemaVersion: 1,
+      characterId: card.characterId,
+      summary: "第三章才知道的事",
+      episodes: [
+        { text: "第三章：钥匙在井底", chapterIndex: 3, importance: 5 },
+        { text: "第一章：药铺开门", chapterIndex: 1, importance: 3 },
+      ],
+      offlineLife: [],
+    });
+    const meta = await service.startSession({
+      workId: imported.work.workId,
+      characterId: card.characterId,
+      boundary: { mode: "reader", readerThrough: 3, characterAt: 1 },
+    });
+    const seeded = await store.getMemory(meta.sessionId);
+    assert.equal(seeded.summary, "");
+    assert.deepEqual(seeded.episodes.map((item) => item.text), ["第一章：药铺开门"]);
+    assert.equal(seeded.episodes[0].epoch, 1);
+    await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 3 });
     await store.saveMemory(meta.sessionId, {
       schemaVersion: 1,
       sessionId: meta.sessionId,

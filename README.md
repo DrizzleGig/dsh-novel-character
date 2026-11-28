@@ -95,7 +95,7 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 
 ## 共同作者
 
-v0.3.0 共同作者：[@DrizzleGig](https://github.com/DrizzleGig) —— 设计与开发。其他贡献者可在 Issue / PR 中补充。
+v0.3.0 共同作者：[@DrizzleGig](https://github.com/DrizzleGig)、MiyueWinter &lt;mingyue_11129@qq.com&gt;。其他贡献者可在 Issue / PR 中补充。
 
 ## 喜欢它?
 

@@ -38,6 +38,13 @@
   ],
   "license": "MIT",
   "author": "DrizzleGig",
+  "contributors": [
+    {
+      "name": "MiyueWinter",
+      "email": "mingyue_11129@qq.com",
+      "url": "https://github.com/MiyueWinter"
+    }
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DrizzleGig/dsh-novel-character.git"

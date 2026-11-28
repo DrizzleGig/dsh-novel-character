@@ -22,8 +22,8 @@ test("avatar source parsers keep candidate metadata", () => {
   assert.equal(baidu[0].source, "baidu");
   assert.equal(baidu[0].thumbUrl, "https://img.example/a-thumb.jpg");
 
-  const bing = parseBingImages('<a murl&quot;:&quot;https://img.example/b.jpg&quot; turl&quot;:&quot;https://img.example/b-thumb.jpg&quot;></a>');
-  assert.equal(bing[0].imageUrl, "https://img.example/b.jpg");
+  const bing = parseBingImages('<a murl&quot;:&quot;https://img.example/b.jpg?w=500&amp;token=abc&quot; turl&quot;:&quot;https://img.example/b-thumb.jpg&quot;></a>');
+  assert.equal(bing[0].imageUrl, "https://img.example/b.jpg?w=500&token=abc");
   assert.equal(bing[0].thumbUrl, "https://img.example/b-thumb.jpg");
 });
 

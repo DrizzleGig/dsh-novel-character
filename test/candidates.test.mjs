@@ -75,6 +75,17 @@ test("extractCandidates strips speech modifiers and rejects adverbial fragments"
   assert.equal(names.includes("唐三苦"), false);
 });
 
+test("a longer real name is not deleted just because a shorter name is frequent", () => {
+  const raw = [
+    "第一章 一", "", "唐三说道：“一。”", "唐三说道：“二。”", "唐三藏说道：“三。”",
+    "第二章 二", "", "唐三藏说道：“四。”", "唐三说道：“五。”", "唐三说道：“六。”",
+    "第三章 三", "", "唐三说道：“七。”", "唐三说道：“八。”", "雨夜的路很长。".repeat(300),
+  ].join("\n");
+  const names = extractCandidates(splitChapters(raw), { minCount: 1 }).map((item) => item.name);
+  assert.ok(names.includes("唐三"));
+  assert.ok(names.includes("唐三藏"));
+});
+
 test("dialogue-only real names survive unrelated long text", () => {
   const raw = [
     "第一章 一", "", "沈砚说道：“一。”", "沈砚问道：“二。”",
