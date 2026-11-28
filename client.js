@@ -41,9 +41,9 @@ window.__ModuleLoader__.load({
       ],
     };
 
+    const PANEL_VERSION = "0.1.1";
     const C = {
-      bg: "var(--dsw-alias-bg-l0,#f7f6f2)",
-      card: "var(--dsw-alias-bg-l1,#ffffff)",
+      bg: "var(--dsw-alias-bg-l0,#f7f6f2)",      card: "var(--dsw-alias-bg-l1,#ffffff)",
       soft: "var(--dsw-alias-bg-l2,#f1efe9)",
       ink: "var(--dsw-alias-label-primary,#262b27)",
       muted: "var(--dsw-alias-label-secondary,#6b716a)",
@@ -262,7 +262,8 @@ window.__ModuleLoader__.load({
 
       return h("div", { style: S.root },
         h("div", { style: S.head },
-          h("div", { style: S.title }, "书中人"),
+          h("div", { style: S.title }, "书中人",
+            h("span", { style: { color: C.faint, fontSize: 10.5, fontWeight: 400, marginLeft: 6 } }, `v${PANEL_VERSION}`)),
           h("button", { type: "button", style: S.ghost, onClick: () => load(workId), disabled: busy, title: "刷新" }, "刷新"),
         ),
         h("div", { style: S.sub }, "导入一本小说，选一个人物；他会带着原著的记忆、口吻与边界跟你说话。聊天不会改动正文。"),
