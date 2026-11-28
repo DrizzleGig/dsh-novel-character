@@ -35,6 +35,7 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
       { text: "你倒会挑。", chapterId: "c0001" },
       { text: "后文台词", chapterId: "c0003" },
     ],
+    behaviors: { voice: ["后文才有的说话方式"], evidence: [{ chapterIndex: 3 }] },
     knowledge: { boundary: { chapterIndex: 1 } },
   };
   const boundary = normalizeBoundary({ mode: "reader", readerThrough: 3, characterAt: 1 });
@@ -43,6 +44,7 @@ test("projectCardForBoundary drops future evidence, voice samples and core items
   assert.deepEqual(projected.core.desires.map((d) => d.what), ["现在"]);
   assert.deepEqual(projected.core.values, ["不欠人情"]);
   assert.deepEqual(projected.voiceSamples.map((s) => s.text), ["你倒会挑。"]);
+  assert.deepEqual(projected.behaviors.voice, []);
   assert.equal(projected.knowledge.boundary.readerThrough, 1);
   assert.equal(card.attributes.length, 2, "source card must not be mutated");
 });

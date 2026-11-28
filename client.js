@@ -251,7 +251,8 @@ window.__ModuleLoader__.load({
         const started = unwrap(await remote.chatStart(sessionId, { chatSessionId, message }));
         setOperationId(started.operationId);
         try {
-          for (let index = 0; index < 1200; index += 1) {
+          const deadline = Date.now() + 30 * 60 * 1000;
+          while (Date.now() < deadline) {
             const polled = unwrap(await remote.chatPoll(sessionId, { chatSessionId, operationId: started.operationId }));
             if (polled.status === "done") {
               const result = polled.result;

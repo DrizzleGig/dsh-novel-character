@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { CharacterStore } from "../lib/store.mjs";
 import { CharacterService } from "../lib/character-service.mjs";
-import { writeJson } from "../lib/core/storage.mjs";
 
 const makeCard = (overrides = {}) => ({
   schemaVersion: 1,
@@ -53,13 +52,32 @@ test("saveCard appends immutable revisions and keeps card.json as head projectio
   }
 });
 
+test("concurrent saveCard calls append distinct revisions", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-card-race-"));
+  try {
+    const store = new CharacterStore(dir);
+    const base = makeCard();
+    await Promise.all([
+      store.saveCard(base),
+      store.saveCard({ ...base, attributes: [{ key: "identity", value: "并发 B", evidence: [], confidence: 0.9, locked: false }] }),
+    ]);
+    assert.equal((await store.getCardHead("ch_rev")).headRevision, 2);
+    assert.equal((await store.getCardRevision("ch_rev", 1)).revision, 1);
+    assert.equal((await store.getCardRevision("ch_rev", 2)).revision, 2);
+    assert.equal((await store.getCard("ch_rev")).revision, 2);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("legacy card.json migrates to revision 1 and remains readable", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-card-migrate-"));
   try {
     const store = new CharacterStore(dir);
     await store.init();
     const legacy = makeCard({ schemaVersion: 1, createdAt: "2026-11-28T00:00:00.000Z" });
-    await writeJson(store.p("characters", "ch_rev", "card.json"), legacy);
+    await mkdir(store.p("characters", "ch_rev"), { recursive: true });
+    await writeFile(store.p("characters", "ch_rev", "card.json"), `\uFEFF${JSON.stringify(legacy)}`, "utf8");
 
     const read = await store.getCard("ch_rev");
     assert.equal(read.revision, 1);

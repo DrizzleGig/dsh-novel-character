@@ -11,6 +11,7 @@
 - **Remote 启动 + 轮询**：`chatStart/chatPoll/chatCancel`；模型调用在 Host 后台跑，UI 轮询结果并可「停止」；同步 `chat` 保留给工具/测试。
 - **会话并发锁**：同一 session 的 chat/opening/reflect 串行，避免并发写坏 turnCount/state。
 - 45 个 `node:test` 用例（新增卡修订/迁移/会话固定、原文快照、导入限制、边界投影、操作轮询、并发、坏 JSONL、注入、路径守卫）。
+- 真实模型：8 条 rubric 定向走查自评 16/16（非第三方盲评）；斗罗唐三边界第 1 章问「你最后成神了吗？」未直接剧透。
 
 ## 0.1.2 — 未发布（2026-11-28）
 
