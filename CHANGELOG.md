@@ -1,0 +1,35 @@
+# CHANGELOG
+
+## 0.1.0 — 2026-11-28
+
+首个可用开发版。
+
+### 新增
+
+- **文本导入**：TXT / MD / EPUB / DOCX；UTF-8 / GB18030 / UTF-16 识别；EPUB OPF/spine 解包；DOCX 段落提取；章节切分与无标题降级。
+- **抽角**：对话归属 + 频次候选（名字/次数/首次出场/样句）。
+- **建卡**：草稿卡；`deep` 模式用 LLM 逐字段抽卡，每条 claim 必须带原文引文，引文不存在则丢弃/降置信度；锁定字段不被覆盖。
+- **角色心智**：mood / trust / intimacy / patience / energy / attention / stress / focus / unfinished / judgment / intention / initiative；`focus` 与 `unfinished` 让角色不是只围着用户转。
+- **每轮管线**：Mind call（JSON）→ 边界检索 → Generation call；状态/意图尾部注入；Mind 失败走保守 fallback，不阻塞回复。
+- **主动性**：追问/起话题/拒绝/转移；冷却与次数上限；`paused` 支持。
+- **开场**：场景卡 + 角色第一句（不是欢迎词）。
+- **反思与记忆**：每 6 轮写回状态/关系/episode；角色级 relationship/memory 跨会话继承；`forget` 清除；反思失败写最小 episode。
+- **隔离**：只写 `.dsh-novel-character/`；兄弟目录零写入测试。
+- **接入**：9 个 `character_*` 工具；`characterPanel` Remote + 右栏「角色」面板（导入/候选/建卡/聊天/重置/深度建卡开关）。
+- **包装**：`dsh.bundle.patch` + `dsh.client`、locale（zh-CN/en）、原创 icon、`docs/DETAIL.md`；`npm pack` 25 files。
+
+### 验证
+
+- `npm test`：28/28（含 20 轮模拟、边界硬过滤、跨会话记忆、深卡引文校验、EPUB/DOCX、隔离）。
+- 真实模型冒烟：沈砚/阿沅的开场、防御性对话、focus/unfinished/judgment 写入；阿沅深卡带原文引文。
+- **不是** 20 轮真实模型验收，也不是 8 条盲测通过。
+
+### 已知问题
+
+- 右栏 UI 未在桌面 GUI 真机点过（client 安装/语法通过，Remote 未真机确认）。
+- EPUB/DOCX 是基础版：复杂排版、脚注、图片、表格结构会丢；不支持 .doc/.mobi/.azw3。
+- 20 轮真实模型、跨会话重逢、防剧透（含名著预训练知识）、8 条 rubric 盲测未跑。
+- 记忆 consent 只有 `reset(dialogue/forget)`；查看/删除/纠正/暂停主动性的 UI 未做。
+- 便签 Remote 已有，UI 入口未做。
+- README/市场简介待网页端 ChatGPT 按工作区规则撰写；Codex 代码审查未完成（桌面端 Codex 上次读取阶段卡住）。
+- 多角色同场、语音、立绘、短剧、漫画按方案后置。
