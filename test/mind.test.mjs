@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyMindToState, fallbackMind, normalizeMind } from "../lib/mind/engine.mjs";
+import { applyMindToState, cleanReply, fallbackMind, normalizeMind } from "../lib/mind/engine.mjs";
 import { initiativeCoolingDown, noteInitiative } from "../lib/mind/state.mjs";
 import { buildMindMessages, buildReplyMessages } from "../lib/mind/prompt.mjs";
 
@@ -73,6 +73,12 @@ test("initiative cooldown and counting work", () => {
   assert.equal(initiativeCoolingDown(after, 6), true);
   const paused = { ...after, initiative: { ...after.initiative, paused: true } };
   assert.equal(initiativeCoolingDown(paused, 99), true);
+});
+
+test("cleanReply rewrites third-person line starts without touching dialogue", () => {
+  assert.equal(cleanReply("阿沅把灯稳了稳，没直接答。", "阿沅"), "我把灯稳了稳，没直接答。");
+  assert.equal(cleanReply("“阿沅？”他问。", "阿沅"), "“阿沅？”他问。");
+  assert.equal(cleanReply("阿沅说道：“走吧。”", "阿沅"), "我说道：“走吧。”");
 });
 
 test("fallbackMind never invents state changes and keeps the chat alive", () => {
