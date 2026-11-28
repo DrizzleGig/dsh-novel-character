@@ -1,5 +1,11 @@
 # dsh-novel-character
 
+<p align="left">
+  <a href="https://www.npmjs.com/package/dsh-novel-character"><img src="https://img.shields.io/badge/npm-v0.3.0-orange" alt="npm"></a><br>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license"></a><br>
+  <a href="https://github.com/DrizzleGig/dsh-novel-character"><img src="https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character?style=social" alt="GitHub Stars"></a>
+</p>
+
 DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物，让熟悉的角色与你展开对话。
 
 它从原文中提取角色信息、语言样本、人物关系和心理状态，建立有原文依据的角色档案。聊天过程中，角色会根据对话积累记忆、调整对你的信任与态度，并在不同会话之间延续关系。
@@ -87,6 +93,14 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 - 角色的语言和行为表现受原文资料、角色档案及模型能力影响，不保证完全还原原著人物。
 - 本地图片表情包（贴纸）尚未实现；0.3.0 的表情能力是 emoji/颜文字。
 
-## 许可
+## 共同作者
 
-MIT License。第三方依赖见 `THIRD_PARTY_NOTICES.md`（当前为 fflate，MIT）。角色与原文版权归原作者/权利人；导入内容仅供本机使用。
+v0.3.0 共同作者：[@DrizzleGig](https://github.com/DrizzleGig) —— 设计与开发。其他贡献者可在 Issue / PR 中补充。
+
+## 喜欢它?
+
+如果「书中人」帮你在阅读之外和喜欢的人物聊了起来，欢迎在 [GitHub](https://github.com/DrizzleGig/dsh-novel-character) 点 ⭐，也欢迎提 [Issue](https://github.com/DrizzleGig/dsh-novel-character/issues) 或 [PR](https://github.com/DrizzleGig/dsh-novel-character/pulls)。
+
+## 许可证
+
+MIT License，见 [LICENSE](LICENSE)。第三方依赖见 `THIRD_PARTY_NOTICES.md`（当前为 fflate，MIT）。角色与原文版权归原作者/权利人；导入内容仅供本机使用。
