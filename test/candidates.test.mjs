@@ -30,6 +30,12 @@ test("extractCandidates finds names from dialogue attribution", () => {
   assert.equal(shen.firstChapterIndex, 1);
 });
 
+test("dialogue attribution handles a comma after a gesture modifier", () => {
+  const raw = ["第一章 一", "", "沈砚微微一笑，说道：“一。”", "阿沅眨了眨眼，说道：“二。”"].join("\n");
+  const names = extractCandidates(splitChapters(raw), { minCount: 1 }).map((item) => item.name).sort();
+  assert.deepEqual(names, ["沈砚", "阿沅"].sort());
+});
+
 test("candidate samples keep their real chapter position for evidence", () => {
   const raw = ["第一章 一", "", "沈砚说道：“一。”", "第二章 二", "", "沈砚说道：“二。”"].join("\n");
   const candidate = extractCandidates(splitChapters(raw)).find((item) => item.name === "沈砚");
