@@ -5,7 +5,10 @@ import path from "node:path";
 import test from "node:test";
 import { CharacterStore } from "../lib/store.mjs";
 
-const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]);
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Q6wAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 test("avatar upload stores only inside the character directory and can be removed", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-avatar-"));
