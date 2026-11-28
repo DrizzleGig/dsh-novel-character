@@ -1,5 +1,9 @@
 # Third-party notices
 
+## dsh-novel-fanfic avatar source adapter (adapted)
+
+`lib/avatar-sources.mjs` is adapted from `dsh-novel-fanfic` (MIT License, Copyright (c) 2026 DrizzleGig). It was modified for dsh-novel-character: separate runtime, no shared data or plugin dependency.
+
 ## fflate
 
 MIT License

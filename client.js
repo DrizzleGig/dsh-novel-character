@@ -38,6 +38,10 @@ window.__ModuleLoader__.load({
         invoke("getAvatar", [param("options", obj)]),
         invoke("setAvatar", [param("options", obj)]),
         invoke("removeAvatar", [param("options", obj)]),
+        invoke("searchAvatarImages", [param("options", obj)]),
+        invoke("searchAvatarWorks", [param("options", obj)]),
+        invoke("avatarCharacters", [param("options", obj)]),
+        invoke("fetchAvatarImage", [param("options", obj)]),
         invoke("chat", [param("options", obj)]),
         invoke("chatStart", [param("options", obj)]),
         invoke("chatPoll", [param("options", obj)]),
@@ -77,6 +81,16 @@ window.__ModuleLoader__.load({
       "(｀∀´)Ψ", "(=ﾟωﾟ)ﾉ", "(๑´ㅂ`๑)", "(*/ω＼*)", "(ノಠ益ಠ)ノ", "┑(￣Д ￣)┍",
     ];
     const EMOJI = ["😀", "😌", "😏", "😶", "😑", "🙂", "😮", "😢", "😤", "😴", "🤔", "🙃", "👀", "🌧️", "🌙", "🍵", "🕯️", "📜", "🗡️", "🌸", "🍂", "🪶", "🫧", "✨"];
+    const STICKERS = [
+      { id: "smile", name: "微笑", glyph: "🙂", bg: "#eef3ee" },
+      { id: "laugh", name: "大笑", glyph: "😄", bg: "#fff1d6" },
+      { id: "speechless", name: "无语", glyph: "😑", bg: "#eceff2" },
+      { id: "angry", name: "生气", glyph: "😠", bg: "#fbe4e0" },
+      { id: "shy", name: "害羞", glyph: "😳", bg: "#fbe8ef" },
+      { id: "think", name: "思考", glyph: "🤔", bg: "#e9edf7" },
+      { id: "sleepy", name: "困了", glyph: "😴", bg: "#e8e4f2" },
+      { id: "clap", name: "鼓掌", glyph: "👏", bg: "#f4ecd0" },
+    ];
     const C = {
       bg: "var(--dsw-alias-bg-l0,#f7f6f2)",      card: "var(--dsw-alias-bg-l1,#ffffff)",
       soft: "var(--dsw-alias-bg-l2,#f1efe9)",
@@ -413,12 +427,172 @@ window.__ModuleLoader__.load({
 
       const Avatar = ({ character, size = 34 }) => {
         const info = avatars[character.characterId];
-        const meta = info?.meta ?? character.avatar;
+        const meta = info ? info.meta : character.avatar;
         const style = AVATAR_STYLES.find((item) => item.id === meta?.style) ?? AVATAR_STYLES[0];
         const box = { width: size, height: size, borderRadius: "50%", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: style.bg, color: style.fg, fontWeight: 700, fontSize: Math.max(12, size * 0.4) };
         if (info?.dataUrl) return h("img", { src: info.dataUrl, alt: character.name, style: { ...box, objectFit: "cover" } });
         return h("div", { style: box, title: "内置形象" }, String(character.name ?? "?").slice(0, 1));
       };
+
+      const AvatarSheet = ({ character, onClose }) => {
+        const [tab, setTab] = React.useState("web");
+        const [query, setQuery] = React.useState(`${character.name} 动画 形象`);
+        const [engine, setEngine] = React.useState("baidu");
+        const [results, setResults] = React.useState([]);
+        const [selected, setSelected] = React.useState(null);
+        const [officialQuery, setOfficialQuery] = React.useState(`${activeWork?.title ?? ""} ${character.name}`.trim());
+        const [works, setWorks] = React.useState([]);
+        const [chosenWork, setChosenWork] = React.useState(null);
+        const [official, setOfficial] = React.useState([]);
+        const [selectedOfficial, setSelectedOfficial] = React.useState(null);
+        const [busy, setBusy] = React.useState("");
+        const [error, setError] = React.useState("");
+        const [message, setMessage] = React.useState("");
+
+        const task = async (label, fn) => {
+          setBusy(label); setError(""); setMessage("");
+          try { return await fn(); } catch (err) { setError(String(err?.message ?? err)); return null; } finally { setBusy(""); }
+        };
+        const change = async () => {
+          await loadAvatar(character.characterId).catch(() => {});
+        };
+        const searchWeb = () => task("搜索", async () => {
+          const value = unwrap(await remote.searchAvatarImages(sessionId, { query, engine }));
+          setResults(Array.isArray(value.images) ? value.images : []);
+          setSelected(null);
+          if (!value.ok) setError(value.error || "没有找到图片。");
+        });
+        const searchWorks = () => task("官方", async () => {
+          const value = unwrap(await remote.searchAvatarWorks(sessionId, { query: officialQuery }));
+          setWorks(Array.isArray(value.works) ? value.works : []);
+          setChosenWork(null); setOfficial([]); setSelectedOfficial(null);
+          if (!value.ok) setError("没有找到作品；可改关键词或切到网页搜图。");
+        });
+        const pickWork = (work) => task("角色", async () => {
+          const value = unwrap(await remote.avatarCharacters(sessionId, { source: work.source, sourceId: work.sourceId }));
+          const all = Array.isArray(value.characters) ? value.characters : [];
+          const key = (text) => String(text ?? "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+          const target = key(character.name);
+          const matched = all.filter((item) => {
+            const names = [item.name, item.nativeName, ...(item.aliases ?? [])].map(key).filter(Boolean);
+            return names.some((name) => name.includes(target) || target.includes(name));
+          });
+          setChosenWork(work);
+          setOfficial((matched.length ? matched : all).slice(0, 18));
+          setSelectedOfficial(null);
+        });
+        const save = (dataBase64, mime, source) => task("保存", async () => {
+          await remote.setAvatar(sessionId, { characterId: character.characterId, dataBase64, mime, source });
+          await change();
+          setMessage("已保存到本机；只作创作参考。");
+          return true;
+        });
+        const useWeb = () => {
+          if (!selected) return;
+          return task("保存", async () => {
+            const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selected.imageUrl || selected.thumbUrl }));
+            await remote.setAvatar(sessionId, {
+              characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
+              source: { kind: selected.source || "web-image", pageUrl: selected.pageUrl, imageUrl: selected.imageUrl, credit: selected.title || selected.source || "网页搜图", query },
+            });
+            await change(); setMessage("已保存到本机；只作创作参考。");
+          });
+        };
+        const useOfficial = () => {
+          if (!selectedOfficial) return;
+          return task("保存", async () => {
+            const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selectedOfficial.imageUrl || selectedOfficial.thumbUrl }));
+            await remote.setAvatar(sessionId, {
+              characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
+              source: { kind: selectedOfficial.source || chosenWork?.source || "official", pageUrl: selectedOfficial.pageUrl, imageUrl: selectedOfficial.imageUrl, credit: `${chosenWork?.title ?? ""} · ${selectedOfficial.name ?? ""}` },
+            });
+            await change(); setMessage("已保存到本机；只作创作参考。");
+          });
+        };
+        const upload = (file) => {
+          if (!file) return;
+          return task("上传", async () => {
+            if (file.size > 2 * 1024 * 1024) throw new Error("图片上限 2 MB。");
+            const base64 = toBase64(new Uint8Array(await file.arrayBuffer()));
+            await remote.setAvatar(sessionId, { characterId: character.characterId, dataBase64: base64, mime: file.type || "image/png", source: { kind: "upload", credit: "作者上传" } });
+            await change(); setMessage("已保存到本机；只作创作参考。");
+          });
+        };
+        const remove = () => task("清除", async () => {
+          await remote.removeAvatar(sessionId, { characterId: character.characterId });
+          await change(); setMessage("已清除本地形象。");
+        });
+        const tabButton = (key, label) => h("button", {
+          key, type: "button", onClick: () => setTab(key),
+          style: { flex: 1, border: 0, borderRadius: 7, padding: "5px 0", cursor: "pointer", fontFamily: "inherit", fontSize: 11.5, fontWeight: tab === key ? 600 : 400, background: tab === key ? C.card : "transparent", color: tab === key ? C.ink : C.muted },
+        }, label);
+        const grid = (items, chosen, setChosen) => h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginTop: 8 } },
+          items.map((item, index) => h("button", {
+            key: `${item.imageUrl || item.sourceId}-${index}`, type: "button",
+            onClick: () => setChosen(item),
+            style: { border: `1px solid ${chosen === item ? C.accent : C.line}`, background: C.card, borderRadius: 7, padding: 3, cursor: "pointer", overflow: "hidden", textAlign: "left" },
+          },
+            h("img", { src: item.thumbUrl || item.imageUrl, alt: item.name || character.name, style: { width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 4, display: "block" } }),
+            h("div", { style: { color: C.muted, fontSize: 9, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.name || item.title || item.source || ""),
+          )));
+        return h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 9, marginTop: 8 } },
+          h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+            h(Avatar, { character, size: 48 }),
+            h("div", { style: { flex: 1, minWidth: 0 } },
+              h("div", { style: { fontWeight: 600 } }, `形象 · ${character.name}`),
+              h("div", { style: { color: C.faint, fontSize: 10 } }, "只作本地创作参考；确认后显示在人物卡")),
+            h("button", { type: "button", style: S.ghost, onClick: onClose }, "关闭")),
+          h("div", { style: { color: C.muted, fontSize: 10.5, margin: "6px 0" } }, "内置形象"),
+          h("div", { style: S.row }, AVATAR_STYLES.map((style) => h("button", {
+            key: style.id, type: "button", title: style.name, disabled: !!busy,
+            style: { width: 27, height: 27, borderRadius: "50%", border: `1px solid ${C.line}`, background: style.bg, color: style.fg, cursor: "pointer", fontWeight: 700 },
+            onClick: () => task("内置", async () => { await remote.setAvatar(sessionId, { characterId: character.characterId, builtinStyle: style.id }); await change(); setMessage("内置形象已更新。"); }),
+          }, style.name))),
+          h("div", { style: { display: "flex", gap: 2, background: C.line, borderRadius: 7, padding: 2, marginTop: 9 } },
+            tabButton("web", "网页搜图"), tabButton("official", "官方匹配"), tabButton("upload", "上传")),
+          tab === "web" ? h("div", null,
+            h("div", { style: { ...S.row, marginTop: 8 } },
+              h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, value: query, onChange: (e) => setQuery(e.target.value) }),
+              h("select", { style: { ...S.input, width: 58 }, value: engine, onChange: (e) => setEngine(e.target.value) }, h("option", { value: "baidu" }, "百度"), h("option", { value: "bing" }, "Bing")),
+              h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWeb }, busy === "搜索" ? "…" : "搜")),
+            results.length ? grid(results, selected, setSelected) : h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "点「搜」才开始请求；结果仅作参考。"),
+            h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selected || !!busy, onClick: useWeb }, "使用这张"),
+          ) : tab === "official" ? h("div", null,
+            h("div", { style: { ...S.row, marginTop: 8 } },
+              h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, value: officialQuery, onChange: (e) => setOfficialQuery(e.target.value) }),
+              h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWorks }, busy === "官方" ? "…" : "查")),
+            !works.length && !chosenWork ? h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "Bangumi / AniList / Kitsu 查作品；选中后按角色名匹配。") : null,
+            works.length && !chosenWork ? h("div", { style: { marginTop: 7 } }, works.slice(0, 6).map((work) => h("button", {
+              key: `${work.source}-${work.sourceId}`, type: "button", style: { ...S.item(false), width: "100%", marginBottom: 4 }, onClick: () => pickWork(work),
+            }, h("div", { style: { fontWeight: 600 } }, work.title), h("div", { style: { color: C.faint, fontSize: 10 } }, `${work.source}${work.year ? ` · ${work.year}` : ""}`)))) : null,
+            chosenWork ? h("div", { style: { marginTop: 7 } },
+              h("div", { style: { ...S.row } }, h("span", { style: { color: C.muted, fontSize: 10.5, flex: 1 } }, `已选：${chosenWork.title}`), h("button", { type: "button", style: S.ghost, onClick: () => setChosenWork(null) }, "换")),
+              official.length ? grid(official, selectedOfficial, setSelectedOfficial) : h("div", { style: { color: C.faint, fontSize: 10.5 } }, "没有匹配到同名角色。"),
+              h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selectedOfficial || !!busy, onClick: useOfficial }, "使用这张"),
+            ) : null,
+          ) : h("div", { style: { marginTop: 8 } },
+            h("div", { style: { color: C.faint, fontSize: 10.5, marginBottom: 6 } }, "选一张你有权使用的图；居中裁切，只存本机。"),
+            h("label", { style: { ...S.ghost, display: "inline-flex", cursor: busy ? "default" : "pointer" } }, "选择本地图片",
+              h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", style: { display: "none" }, disabled: !!busy, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ""; upload(file); } })),
+          ),
+          h("div", { style: { ...S.row, marginTop: 7 } },
+            h("button", { type: "button", style: S.ghost, disabled: !!busy, onClick: remove }, "清除本地形象"),
+            h("span", { style: { color: C.faint, fontSize: 10 } }, "仅存本机；图片 ≤ 2 MB")),
+          message ? h("div", { style: { color: C.ok, fontSize: 10.5, marginTop: 6 } }, message) : null,
+          error ? h("div", { style: { color: C.danger, fontSize: 10.5, marginTop: 6 } }, error) : null,
+        );
+      };
+
+      const renderRich = (text) => String(text ?? "").split(/(\[sticker:[a-z0-9_-]+\])/g).map((part, index) => {
+        const match = /^\[sticker:([a-z0-9_-]+)\]$/.exec(part);
+        if (!match) return part;
+        const sticker = STICKERS.find((item) => item.id === match[1]);
+        if (!sticker) return part;
+        return h("span", {
+          key: index,
+          style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 7px", borderRadius: 8, background: sticker.bg, verticalAlign: "middle", margin: "1px 0" },
+        }, h("span", { style: { fontSize: 19, lineHeight: 1 } }, sticker.glyph), h("span", { style: { fontSize: 10.5, color: C.muted } }, sticker.name));
+      });
 
       return h("div", { style: { ...S.root, ...themeVars } },
         h("div", { style: S.head },
@@ -520,27 +694,7 @@ window.__ModuleLoader__.load({
               h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => setAvatarEditor((current) => current === c.characterId ? "" : c.characterId) }, "形象"),
               h("button", { type: "button", style: S.primary, disabled: busy, onClick: () => doStart(c) }, "开始对话"),
             ),
-            avatarEditor === c.characterId ? h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 8, marginTop: 8 } },
-              h("div", { style: { color: C.muted, fontSize: 11.5, marginBottom: 6 } }, "内置形象"),
-              h("div", { style: S.row }, AVATAR_STYLES.map((style) => h("button", {
-                key: style.id, type: "button", title: style.name, disabled: busy,
-                style: { width: 30, height: 30, borderRadius: "50%", border: `1px solid ${C.line}`, background: style.bg, color: style.fg, cursor: "pointer", fontWeight: 700 },
-                onClick: () => doBuiltinAvatar(c.characterId, style.id),
-              }, style.name))),
-              h("div", { style: { ...S.row, marginTop: 8 } },
-                h("label", { style: { ...S.ghost, cursor: busy ? "default" : "pointer" } }, "上传图片",
-                  h("input", {
-                    type: "file", accept: "image/png,image/jpeg,image/webp", style: { display: "none" }, disabled: busy,
-                    onChange: (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (file) doSetAvatar(c.characterId, file);
-                    },
-                  })),
-                h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doRemoveAvatar(c.characterId) }, "清除"),
-                h("span", { style: { color: C.faint, fontSize: 10.5 } }, "仅存本机；图片 ≤ 2 MB"),
-              ),
-            ) : null,
+            avatarEditor === c.characterId ? h(AvatarSheet, { character: c, onClose: () => setAvatarEditor("") }) : null,
           )),
         ),
 
@@ -553,7 +707,7 @@ window.__ModuleLoader__.load({
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("forget") }, "忘记我"),
           ),
           h("div", { ref: chatRef, style: S.chat },
-            messages.length ? messages.map((m, i) => h("div", { key: i, style: S.bubble(m.role === "user") }, m.text)) : h("div", { style: S.empty }, "他还没开口。"),
+            messages.length ? messages.map((m, i) => h("div", { key: i, style: S.bubble(m.role === "user") }, renderRich(m.text))) : h("div", { style: S.empty }, "他还没开口。"),
             busy ? h("div", { style: { ...S.bubble(false), color: C.muted } }, "……") : null,
           ),
           h("div", { style: { ...S.row, marginTop: 8 } },
@@ -572,6 +726,13 @@ window.__ModuleLoader__.load({
             h("div", { style: { color: C.muted, fontSize: 11, marginBottom: 5 } }, "颜文字"),
             h("div", { style: { display: "flex", flexWrap: "wrap", gap: 4 } },
               KAOMOJI.map((item) => h("button", { key: item, type: "button", style: { ...S.ghost, fontSize: 11, padding: "3px 6px" }, onClick: () => setInputText((value) => value + item) }, item))),
+            h("div", { style: { color: C.muted, fontSize: 11, margin: "7px 0 5px" } }, "表情包"),
+            h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5 } },
+              STICKERS.map((sticker) => h("button", {
+                key: sticker.id, type: "button", title: sticker.name,
+                style: { display: "inline-flex", alignItems: "center", gap: 3, border: `1px solid ${C.line}`, background: sticker.bg, borderRadius: 8, padding: "3px 6px", cursor: "pointer", color: C.ink, fontSize: 10.5 },
+                onClick: () => setInputText((value) => `${value}[sticker:${sticker.id}]`),
+              }, h("span", { style: { fontSize: 17 } }, sticker.glyph), sticker.name))),
           ) : null,
           h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "这是虚构角色互动；记忆只存在本机 .dsh-novel-character/。"),
         ) : null,

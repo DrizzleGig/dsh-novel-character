@@ -52,6 +52,8 @@ test("isNameLike rejects pronouns and verb-like fragments", () => {
   assert.equal(isNameLike("一边"), false);
   assert.equal(isNameLike("没好气的"), false);
   assert.equal(isNameLike("陈微"), true);
+  assert.equal(isNameLike("连城璧"), true);
+  assert.equal(isNameLike("于吉"), true);
 });
 
 test("extractCandidates strips speech modifiers and rejects adverbial fragments", () => {
@@ -71,6 +73,17 @@ test("extractCandidates strips speech modifiers and rejects adverbial fragments"
   assert.equal(names.includes("没好气的"), false);
   assert.equal(names.includes("唐三微"), false);
   assert.equal(names.includes("唐三苦"), false);
+});
+
+test("dialogue-only real names survive unrelated long text", () => {
+  const raw = [
+    "第一章 一", "", "沈砚说道：“一。”", "沈砚问道：“二。”",
+    "第二章 二", "", "连城璧说道：“三。”", "连城璧说道：“四。”",
+    "第三章 三", "", "雨夜的路很长。".repeat(300),
+  ].join("\n");
+  const names = extractCandidates(splitChapters(raw), { minCount: 1 }).map((item) => item.name);
+  assert.ok(names.includes("沈砚"));
+  assert.ok(names.includes("连城璧"));
 });
 
 test("standalone-name filter removes verb fragments on a full book", () => {

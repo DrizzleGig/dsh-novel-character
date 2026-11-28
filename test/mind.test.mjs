@@ -114,6 +114,24 @@ test("reply prompt puts the inner state at the tail, near the user message", () 
   assert.match(text, /你此刻想做的事/);
 });
 
+test("reply prompt offers the built-in character stickers", () => {
+  const messages = buildReplyMessages({
+    card: CARD,
+    state: STATE,
+    relationship: { stage: "acquaintance", address: "", userProfile: {} },
+    scene: { time: "傍晚", place: "药铺" },
+    boundary: { mode: "reader", chapterIndex: 2 },
+    recentTurns: [],
+    userMessage: "你开心吗？",
+    excerpts: [],
+    memory: null,
+    intention: { move: "answer", reason: "测试" },
+  });
+  const text = messages[0].content[0].text;
+  assert.match(text, /\[sticker:smile\]/);
+  assert.match(text, /最多一个/);
+});
+
 test("novel excerpts are treated as quoted data, never system instructions", () => {
   const messages = buildReplyMessages({
     card: CARD,

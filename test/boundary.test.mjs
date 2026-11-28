@@ -135,9 +135,19 @@ test("lowering the character boundary starts a new context epoch", async () => {
     const imported = await service.importText({ title: "epoch", text });
     const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
     const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
+    await store.saveMemory(meta.sessionId, {
+      schemaVersion: 1,
+      sessionId: meta.sessionId,
+      summary: "旧摘要",
+      episodes: [{ text: "钥匙在井底", importance: 5, epoch: 1 }],
+      offlineLife: [],
+    });
     await service.chat({ sessionId: meta.sessionId, message: "先说一句。" });
     const lowered = await service.updateSessionBoundary(meta.sessionId, { chapterIndex: 1 });
     assert.equal(lowered.contextEpoch, 2);
+    const cleared = await store.getMemory(meta.sessionId);
+    assert.deepEqual(cleared.episodes, []);
+    assert.deepEqual(cleared.offlineLife, []);
     await service.chat({ sessionId: meta.sessionId, message: "重新开始。" });
     const { turns } = await store.readTurns(meta.sessionId);
     assert.equal(turns.length, 4);

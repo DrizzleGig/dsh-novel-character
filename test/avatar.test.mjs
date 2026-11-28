@@ -50,3 +50,44 @@ test("avatar upload rejects oversized and non-image payloads", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("avatar accepts a simple VP8L WebP header", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-avatar-webp-"));
+  try {
+    const store = new CharacterStore(dir);
+    await store.init();
+    const webp = Buffer.alloc(25);
+    webp.write("RIFF", 0, "ascii");
+    webp.writeUInt32LE(17, 4);
+    webp.write("WEBP", 8, "ascii");
+    webp.write("VP8L", 12, "ascii");
+    webp.writeUInt32LE(5, 16);
+    webp[20] = 0x2f;
+    const bits = 7 | (7 << 14);
+    webp[21] = bits & 0xff;
+    webp[22] = (bits >> 8) & 0xff;
+    webp[23] = (bits >> 16) & 0xff;
+    const meta = await store.saveAvatar("ch_webp", { buffer: webp });
+    assert.equal(meta.mime, "image/webp");
+    assert.equal(meta.width, 8);
+    assert.equal(meta.height, 8);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("concurrent avatar uploads keep one valid final image", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-avatar-race-"));
+  try {
+    const store = new CharacterStore(dir);
+    await store.init();
+    const results = await Promise.all([1, 2, 3, 4].map(() => store.saveAvatar("ch_race", { buffer: png })));
+    assert.equal(results.length, 4);
+    const meta = await store.getAvatarMeta("ch_race");
+    assert.equal(meta.kind, "local");
+    assert.equal(meta.mime, "image/png");
+    assert.ok(meta.file);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
