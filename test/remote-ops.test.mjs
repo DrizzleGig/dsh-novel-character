@@ -55,3 +55,23 @@ test("ChatOperations prunes old terminals and rejects unknown ids", async () => 
   await wait(150);
   assert.throws(() => ops.poll(started.operationId, "ss_1"), /已经结束或过期/);
 });
+
+test("ChatOperations times out a pending operation and aborts it", async () => {
+  const ops = new ChatOperations({ timeoutMs: 50 });
+  let aborted = false;
+  const started = ops.start({
+    sessionId: "ss_1",
+    run: (signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => {
+          aborted = true;
+          resolve({ reply: "too late" });
+        });
+      }),
+  });
+  await wait(80);
+  const polled = ops.poll(started.operationId, "ss_1");
+  assert.equal(polled.status, "error");
+  assert.match(polled.error, /超时/);
+  assert.equal(aborted, true);
+});

@@ -250,21 +250,27 @@ window.__ModuleLoader__.load({
         setMessages((list) => [...list, { role: "user", text: message }]);
         const started = unwrap(await remote.chatStart(sessionId, { chatSessionId, message }));
         setOperationId(started.operationId);
+        let terminal = false;
         try {
           const deadline = Date.now() + 30 * 60 * 1000;
           while (Date.now() < deadline) {
             const polled = unwrap(await remote.chatPoll(sessionId, { chatSessionId, operationId: started.operationId }));
             if (polled.status === "done") {
+              terminal = true;
               const result = polled.result;
               setMessages((list) => [...list, { role: "assistant", text: result.reply, intention: result.intention }]);
               return result;
             }
             if (polled.status === "error") throw new Error(polled.error || "生成失败。");
-            if (polled.status === "cancelled") return null;
+            if (polled.status === "cancelled") {
+              terminal = true;
+              return null;
+            }
             await new Promise((resolve) => setTimeout(resolve, polled.pollAfterMs ?? 300));
           }
-          throw new Error("等待回复超时；可以重试。");
+          throw new Error("等待回复超时；已停止这次生成。");
         } finally {
+          if (!terminal) remote.chatCancel(sessionId, { chatSessionId, operationId: started.operationId }).catch(() => undefined);
           setOperationId("");
         }
       }, "");
@@ -330,7 +336,7 @@ window.__ModuleLoader__.load({
           h("div", { style: S.label }, "作品"),
           h("div", { style: S.row },
             works.map((w) => h("button", {
-              key: w.workId, type: "button", style: S.item(workId === w.workId), onClick: () => pickWork(w.workId),
+              key: w.workId, type: "button", disabled: busy, style: S.item(workId === w.workId), onClick: () => pickWork(w.workId),
             }, h("div", { style: { fontWeight: 600 } }, w.title),
               h("div", { style: { color: C.muted, fontSize: 11.5, marginTop: 2 } }, `${w.chapterCount} 章 · ${w.wordCount} 字`))),
           ),

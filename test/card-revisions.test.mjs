@@ -47,6 +47,11 @@ test("saveCard appends immutable revisions and keeps card.json as head projectio
     const projection = JSON.parse(await readFile(store.p("characters", "ch_rev", "card.json"), "utf8"));
     assert.equal(projection.revision, 2);
     assert.equal(projection.attributes[0].value, "改过");
+
+    await writeFile(store.p("characters", "ch_rev", "card.json"), JSON.stringify(await store.getCardRevision("ch_rev", 1)), "utf8");
+    await store.getCard("ch_rev");
+    const repaired = JSON.parse(await readFile(store.p("characters", "ch_rev", "card.json"), "utf8"));
+    assert.equal(repaired.revision, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

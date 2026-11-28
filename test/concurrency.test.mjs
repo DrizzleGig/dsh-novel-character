@@ -68,6 +68,34 @@ test("concurrent chats on one session serialize instead of losing turns", async 
   }
 });
 
+test("cancelling a chat does not persist a completed-but-cancelled turn", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-cancel-"));
+  try {
+    const store = new CharacterStore(dir);
+    const service = new CharacterService({ store });
+    const imported = await service.importText({ title: "取消", text: sample });
+    const card = await service.createCard({ workId: imported.work.workId, name: "沈砚" });
+    const meta = await service.startSession({ workId: imported.work.workId, characterId: card.characterId });
+    const engine = {
+      selection: { provider: "fake", model: "fake" },
+      async appraise(input) { return fallbackMind(input); },
+      async reply() {
+        await wait(80);
+        return { text: "其实已经生成好了", usage: null };
+      },
+      async reflect() { return { value: null, usage: null }; },
+    };
+    const controller = new AbortController();
+    const pending = service.chat({ sessionId: meta.sessionId, message: "你会留下吗？", engine, signal: controller.signal });
+    setTimeout(() => controller.abort(), 20);
+    await assert.rejects(() => pending, /取消/);
+    assert.equal((await store.getSession(meta.sessionId)).turnCount, 0);
+    assert.equal((await store.readTurns(meta.sessionId)).turns.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a corrupt JSONL line is reported and later chats still work", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "dsh-crash-"));
   try {
