@@ -1,9 +1,9 @@
 {
   "meta": {
-    "title": "Characters in the book",
+    "title": "Characters",
     "detail": "docs/DETAIL.md",
     "description": "Import a novel or your own manuscript, extract character cards, and talk to a character with canon-grounded memory, voice and knowledge boundaries. Chat writes only to its own folder and never edits the manuscript."
   },
-  "name": "Characters in the book",
+  "name": "Characters",
   "description": "Bring a character out of a book: import a work, extract a cast, build a card, and chat one character per session with mind state, relationship memory, initiative and spoiler boundaries."
 }

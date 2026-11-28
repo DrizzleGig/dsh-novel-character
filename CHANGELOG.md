@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## 0.3.3 — 2026-11-28 发布
+
+### 修复
+
+- **已安装插件列表显示包名 `dsh-novel-character` 而不是中文名**：`package.json` 的 `exports` 没有导出 `./locale/*.json`。DSH 的 `readPluginMeta()` 通过 ESM resolver 读取 `<包>/locale/en.json`，读不到时标题/描述回退到 `package.json` 的 `name`/`description`。补上 `"./locale/*.json": "./locale/*.json"`。
+- **插件显示名改为「角色」**：`locale/zh-CN.json` 的 `meta.title` / `name` 改为「角色」，英文为「Characters」；`docs/DETAIL.md` 首行同步为「角色（dsh-novel-character）」。
+- 说明：已安装插件页显示的是 `meta.detail` 指向的 `docs/DETAIL.md`，不是 npm/GitHub 的 `README.md`；两者内容不同是 DSH 的设计，不是包坏了。
+- 新增 3 条 `node:test` 元数据回归：`exports` 导出 locale、双语标题、`meta.detail` 文档存在且首行匹配。
+
+### 验证
+
+- `npm test`：82/82 通过。
+- `npm pack --dry-run`：包含 `locale/`、`docs/`、`icon.svg`。
+
+## 0.3.2 — 2026-11-28 发布
+
+### 修复
+
+- **侧栏「书中人」模型调用报 `cannot get property "agentDefaultModel" without inject`**（issue：DSH 0.2.1-rc.3 + 0.3.1；在 `agent.model` 缺失、只能读部署默认模型的宿主上必现）。开始对话、面板发消息、深度建卡都经 `CharacterService.buildEngine()` / `buildCard()` → `resolveModel()`；remote 半边作为独立插件加载，`resolveModel()` 的兜底直接读 `ctx.agentDefaultModel`，而 cordis 的 context proxy 对未声明 inject 的服务在 getter 内抛错，`ctx?.agentDefaultModel` 的可选链挡不住。
+  - `lib/mind/engine.mjs`：`resolveModel()` 改用 cordis 的 `ctx.get("agentDefaultModel")`（官方「读取服务但不要求 inject」的路径）+ try/catch；`agent?.model?.current()` 也加保护。模型解析路径取不到模型时抛 `model-not-configured`「没有可用的模型：请先在 DSH 里选择一个模型……」，不再把 `without inject` 漏到面板。
+  - `lib/remote.js` / `lib/inject.mjs`：remote 的 inject 保持 `agents/workingDirectory/typert/llm`，**不把默认模型服务变成整块面板的硬依赖**（避免宿主缺该服务时连作品列表/导入/头像一起 pending）；两半的依赖清单收拢到 `lib/inject.mjs`，测试同时锁住接线与「remote 不硬依赖 agentDefaultModel」。
+- 新增 8 条 `node:test` 回归：两半 inject 接线、remote 保持默认模型可选、旧宿主（无 `agent.model`）经 `ctx.get` 取默认模型、无模型时的人话错误、`agent.model` 抛错与 `ctx.get` 失败的兜底、无 `ctx.get` 的普通 ctx、`buildEngine()` 面板路径。
+
+### 已知限制（0.3.2）
+
+- `agents` / `workingDirectory` / `typert` / `llm` 仍是 remote 的硬依赖（既有契约）；宿主缺这些服务时面板不会挂载。默认模型服务已改为可选探测。
+- 错误码未全链路收敛：`remote-ops` 把异常压成字符串、client 重建 `Error` 时丢失 `code`；本补丁只保证模型解析路径给人话，不代表面板所有底层异常都按业务码处理。
+- 既有降级行为未改：宿主完全没有 `llm` 服务时 `buildEngine()` 仍返回 `FakeMindEngine`；深度建卡降级时 client 仍可能提示「已深度生成」。不在本补丁范围。
+- **未做**：真实 0.2.1-rc.3 宿主 / 真实 GUI 面板端到端复测（工作区 2026-11-27 规则：实测后置，用模拟替代）。
+
+### 验证
+
+- `npm test`：79/79 通过（0.3.1 基线 71 条 + 新增 8 条）。
+- 确定性模拟复现：用与 cordis 4.x 同语义的 proxy（未 inject 属性 getter 抛错、`ctx.get` 不要求 inject）复现原报错；修复后同一路径返回默认模型 / `model-not-configured`，无 `without inject` 泄漏。
+- 兼容性：cordis 4.0.4（0.2.1-rc.3 同代）与 4.1.0（0.2.2-rc.5）均确认存在 `ctx.get()`；不引入 `llm.listProviders()` 盲选兜底，避免静默选中不合适模型。
+
+
 ## 0.3.1 — 2026-11-28 发布
 
 ### 修复

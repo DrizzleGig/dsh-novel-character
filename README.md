@@ -1,7 +1,7 @@
 # dsh-novel-character
 
 <p align="left">
-  <a href="https://www.npmjs.com/package/dsh-novel-character"><img src="https://img.shields.io/badge/npm-v0.3.1-orange" alt="npm"></a><br>
+  <a href="https://www.npmjs.com/package/dsh-novel-character"><img src="https://img.shields.io/badge/npm-v0.3.3-orange" alt="npm"></a><br>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license"></a><br>
   <a href="https://github.com/DrizzleGig/dsh-novel-character"><img src="https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character?style=social" alt="GitHub Stars"></a>
 </p>
@@ -12,7 +12,7 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 
 角色不只是一个名字和一段人设，而是一个有来历、有口吻、有记忆，也会对你的话作出反应的对话对象。
 
-> 当前版本：**0.3.1（已发布）**。市场简介采用作者 2026-11-28 定稿；README 待作者最终修改。
+> 当前版本：**0.3.3（已发布）**。市场简介采用作者 2026-11-28 定稿；README 待作者最终修改。
 
 ## 功能
 

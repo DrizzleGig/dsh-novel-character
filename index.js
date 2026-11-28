@@ -9,9 +9,10 @@ import path from "node:path";
 import { access, readFile } from "node:fs/promises";
 import { CharacterStore } from "./lib/store.mjs";
 import { CharacterService } from "./lib/character-service.mjs";
+import { TOOL_INJECT } from "./lib/inject.mjs";
 
 export const name = "novel-character";
-export const inject = ["tools", "llm", "agentDefaultModel"];
+export const inject = TOOL_INJECT;
 
 const output = {
   schema: { type: "object", additionalProperties: true },
