@@ -1,17 +1,56 @@
-﻿{
+{
   "name": "dsh-novel-character",
   "version": "0.0.0",
-  "description": "DSH 小说插件·角色对话：把原著/原创角色变成可聊天的对象，单向快照、独立对话记忆，不干预创作（0.0.0 占位，功能开发中）",
+  "description": "DSH 小说插件·角色对话：导入小说/原创稿，抽取角色卡，让角色带着原文记忆、口吻与知识边界与使用者聊天；不参与创作、不写别的插件目录。",
   "type": "module",
   "main": "index.js",
-  "exports": { ".": "./index.js" },
-  "files": ["index.js", "README.md", "LICENSE"],
-  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "novel", "novel-writing"],
+  "exports": {
+    ".": "./index.js",
+    "./remote": "./lib/remote.js",
+    "./client": "./client.js",
+    "./lib/*": "./lib/*",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "client.js",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --test test/*.test.mjs"
+  },
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "novel", "character", "roleplay"],
   "license": "MIT",
   "author": "DrizzleGig",
   "repository": { "type": "git", "url": "git+https://github.com/DrizzleGig/dsh-novel-character.git" },
   "homepage": "https://github.com/DrizzleGig/dsh-novel-character",
   "bugs": { "url": "https://github.com/DrizzleGig/dsh-novel-character/issues" },
   "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
-  "engines": { "node": ">=20" }
+  "peerDependencies": {
+    "@deepseek-ai/dsh-session": "*",
+    "@deepseek-ai/dsh-typert-protocol": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-session": { "optional": true },
+    "@deepseek-ai/dsh-typert-protocol": { "optional": true }
+  },
+  "engines": { "node": ">=20" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
 }

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Characters in the book">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f5d4a"/>
+      <stop offset="1" stop-color="#7aa88d"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf6"/>
+      <stop offset="1" stop-color="#e8e2d2"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <path d="M30 34h30c6 0 10 4 10 10v54c0-5-4-9-9-9H30z" fill="url(#page)"/>
+  <path d="M98 34H68c-6 0-10 4-10 10v54c0-5 4-9 9-9h31z" fill="#f4efe2"/>
+  <path d="M64 42v56" stroke="#cdc5b2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M40 52h16M40 62h16M40 72h11" stroke="#8b9b8f" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 56h14M74 66h14M74 76h9" stroke="#8b9b8f" stroke-width="4" stroke-linecap="round"/>
+  <path d="M82 88c-13 0-22-8-22-18 0-9 8-16 19-16 12 0 20 7 20 16 0 6-4 11-10 14l-2 8z" fill="#ffffff"/>
+  <circle cx="76" cy="70" r="2.6" fill="#2f5d4a"/>
+  <circle cx="84" cy="70" r="2.6" fill="#2f5d4a"/>
+  <circle cx="92" cy="70" r="2.6" fill="#2f5d4a"/>
+</svg>
