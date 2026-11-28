@@ -35,6 +35,9 @@ window.__ModuleLoader__.load({
         invoke("start", [param("options", obj)]),
         invoke("opening", [param("options", obj)]),
         invoke("chat", [param("options", obj)]),
+        invoke("chatStart", [param("options", obj)]),
+        invoke("chatPoll", [param("options", obj)]),
+        invoke("chatCancel", [param("options", obj)]),
         invoke("reset", [param("options", obj)]),
         invoke("notes", [param("options", obj)]),
         invoke("saveNote", [param("options", obj)]),
@@ -109,6 +112,7 @@ window.__ModuleLoader__.load({
       const [importPath, setImportPath] = React.useState("");
       const [chatSessionId, setChatSessionId] = React.useState("");
       const [chatTitle, setChatTitle] = React.useState("");
+      const [operationId, setOperationId] = React.useState("");
       const [messages, setMessages] = React.useState([]);
       const [inputText, setInputText] = React.useState("");
       const chatRef = React.useRef(null);
@@ -244,10 +248,30 @@ window.__ModuleLoader__.load({
         if (!message || !chatSessionId) return null;
         setInputText("");
         setMessages((list) => [...list, { role: "user", text: message }]);
-        const r = unwrap(await remote.chat(sessionId, { chatSessionId, message }));
-        setMessages((list) => [...list, { role: "assistant", text: r.reply, intention: r.intention }]);
-        return r;
+        const started = unwrap(await remote.chatStart(sessionId, { chatSessionId, message }));
+        setOperationId(started.operationId);
+        try {
+          for (let index = 0; index < 1200; index += 1) {
+            const polled = unwrap(await remote.chatPoll(sessionId, { chatSessionId, operationId: started.operationId }));
+            if (polled.status === "done") {
+              const result = polled.result;
+              setMessages((list) => [...list, { role: "assistant", text: result.reply, intention: result.intention }]);
+              return result;
+            }
+            if (polled.status === "error") throw new Error(polled.error || "生成失败。");
+            if (polled.status === "cancelled") return null;
+            await new Promise((resolve) => setTimeout(resolve, polled.pollAfterMs ?? 300));
+          }
+          throw new Error("等待回复超时；可以重试。");
+        } finally {
+          setOperationId("");
+        }
       }, "");
+
+      const doStop = () => {
+        if (!operationId) return;
+        remote.chatCancel(sessionId, { chatSessionId, operationId }).catch(() => undefined);
+      };
 
       const doReset = (mode) => run(async () => {
         await remote.reset(sessionId, { chatSessionId, mode });
@@ -349,6 +373,7 @@ window.__ModuleLoader__.load({
         chatSessionId ? h("div", { style: S.card },
           h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
             h("div", { style: { fontWeight: 600, flex: 1 } }, `与 ${chatTitle} 的对话`),
+            operationId ? h("button", { type: "button", style: S.ghost, onClick: doStop }, "停止") : null,
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("dialogue") }, "清空对话"),
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("forget") }, "忘记我"),
           ),

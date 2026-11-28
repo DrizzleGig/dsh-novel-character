@@ -8,7 +8,9 @@
 - **导入原文快照**：每本作品写 `works/<id>/source/normalized.txt` + `source/meta.json`（snapshotId/contentHash/byteLength），`work.snapshotId` 指向它。
 - **导入边界**：50 MB 上限；TXT/MD/EPUB/DOCX 白名单；路径导入先 `stat` 校验普通文件 + 大小 + 扩展名，再读。
 - **三重防剧透**：`readerThrough`（用户读到）、`characterAt`（角色活到）、`learnedAt`（对话获知）；实际边界取前两者较小值；角色卡按边界投影，丢掉边界外的 attributes/core 证据/voiceSamples；作者模式不裁剪。
-- 38 个 `node:test` 用例（新增卡修订/迁移/会话固定、原文快照、导入限制、边界投影）。
+- **Remote 启动 + 轮询**：`chatStart/chatPoll/chatCancel`；模型调用在 Host 后台跑，UI 轮询结果并可「停止」；同步 `chat` 保留给工具/测试。
+- **会话并发锁**：同一 session 的 chat/opening/reflect 串行，避免并发写坏 turnCount/state。
+- 45 个 `node:test` 用例（新增卡修订/迁移/会话固定、原文快照、导入限制、边界投影、操作轮询、并发、坏 JSONL、注入、路径守卫）。
 
 ## 0.1.2 — 未发布（2026-11-28）
 

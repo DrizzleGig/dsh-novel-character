@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ChatOperations } from "../lib/remote-ops.mjs";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("ChatOperations polls a pending operation until it is done", async () => {
+  const ops = new ChatOperations();
+  const started = ops.start({
+    sessionId: "ss_1",
+    run: async () => {
+      await wait(30);
+      return { reply: "嗯。" };
+    },
+  });
+  assert.match(started.operationId, /^op_/);
+  assert.equal(ops.poll(started.operationId, "ss_1").status, "pending");
+  await wait(60);
+  const done = ops.poll(started.operationId, "ss_1");
+  assert.equal(done.status, "done");
+  assert.equal(done.result.reply, "嗯。");
+  assert.equal(done.seq, 1);
+  assert.throws(() => ops.poll(started.operationId, "ss_other"), /不属于/);
+});
+
+test("ChatOperations reports errors and supports cancel", async () => {
+  const ops = new ChatOperations();
+  const failed = ops.start({ sessionId: "ss_1", run: async () => { throw new Error("模型挂了"); } });
+  await wait(10);
+  const error = ops.poll(failed.operationId, "ss_1");
+  assert.equal(error.status, "error");
+  assert.match(error.error, /模型挂了/);
+
+  const started = ops.start({
+    sessionId: "ss_1",
+    run: (signal) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve({ reply: "太晚" }), 100);
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new Error("aborted"));
+        });
+      }),
+  });
+  assert.equal(ops.cancel(started.operationId, "ss_1").status, "cancelled");
+  await wait(30);
+  assert.equal(ops.poll(started.operationId, "ss_1").status, "cancelled");
+});
+
+test("ChatOperations prunes old terminals and rejects unknown ids", async () => {
+  const ops = new ChatOperations({ ttlMs: 100 });
+  const started = ops.start({ sessionId: "ss_1", run: async () => ({ ok: true }) });
+  await wait(20);
+  assert.equal(ops.poll(started.operationId, "ss_1").status, "done");
+  await wait(150);
+  assert.throws(() => ops.poll(started.operationId, "ss_1"), /已经结束或过期/);
+});
