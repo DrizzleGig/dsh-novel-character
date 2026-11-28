@@ -181,20 +181,27 @@ const tools = [
         dir: dirParam,
         workId: { type: "string" },
         name: { type: "string", description: "角色名（必须在候选里）" },
+        deep: { type: "boolean", description: "true：建卡后再用 LLM 抽字段并校验原文引文（更慢，需要模型）" },
         overrides: { type: "object", description: "可选：identity/appearance/personality/voice/emotion/interaction/goals/secrets/core", additionalProperties: true },
       },
       required: ["dir", "workId", "name"],
       additionalProperties: false,
     },
     output,
+    timeoutMs: 240000,
     execute: guarded(async (args, exec) => {
       const dir = await requireDir(args, exec);
       const service = await serviceFor(dir, exec);
-      const card = await service.createCard({
+      let card = await service.createCard({
         workId: String(args.workId),
         name: String(args.name),
         overrides: args.overrides ?? {},
       });
+      let built = null;
+      if (args.deep) {
+        built = await service.buildCard({ characterId: card.characterId });
+        card = built.card;
+      }
       return {
         characterId: card.characterId,
         name: card.name,
@@ -202,6 +209,9 @@ const tools = [
         attributes: card.attributes,
         voiceSamples: card.voiceSamples,
         core: card.core,
+        deep: Boolean(args.deep),
+        degraded: built?.degraded ?? null,
+        reason: built?.reason ?? null,
       };
     }),
   },

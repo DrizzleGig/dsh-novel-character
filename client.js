@@ -87,6 +87,7 @@ window.__ModuleLoader__.load({
       const [data, setData] = React.useState(null);
       const [workId, setWorkId] = React.useState("");
       const [candidates, setCandidates] = React.useState([]);
+      const [deepCard, setDeepCard] = React.useState(false);
       const [busy, setBusy] = React.useState(false);
       const [importTitle, setImportTitle] = React.useState("");
       const [importText, setImportText] = React.useState("");
@@ -149,10 +150,10 @@ window.__ModuleLoader__.load({
       };
 
       const doCreateCard = (name) => run(async () => {
-        const r = unwrap(await remote.createCard(sessionId, { workId, name }));
+        const r = unwrap(await remote.createCard(sessionId, { workId, name, deep: deepCard }));
         await load(workId);
         return r;
-      }, `角色卡「${name}」已建好；点「开始对话」。`);
+      }, deepCard ? `角色卡「${name}」已深度生成；点「开始对话」。` : `角色卡「${name}」已建好；点「开始对话」。`);
 
       const doStart = (character) => run(async () => {
         const started = unwrap(await remote.start(sessionId, { workId, characterId: character.characterId }));
@@ -234,6 +235,10 @@ window.__ModuleLoader__.load({
         candidates.length ? h("div", { style: S.card },
           h("div", { style: { fontWeight: 600, marginBottom: 4 } }, "候选角色"),
           h("div", { style: S.sub }, "先建卡；卡里的字段可以之后补。点名字建卡。"),
+          h("label", { style: { display: "flex", alignItems: "center", gap: 6, color: C.muted, fontSize: 11.5, margin: "0 0 8px" } },
+            h("input", { type: "checkbox", checked: deepCard, onChange: (e) => setDeepCard(e.target.checked) }),
+            "深度建卡（LLM 抽字段并校验原文引文，较慢）",
+          ),
           candidates.slice(0, 24).map((c) => h("button", {
             key: c.name, type: "button", style: S.item(false), disabled: busy, onClick: () => doCreateCard(c.name),
           }, h("div", { style: { fontWeight: 600 } }, c.name,
