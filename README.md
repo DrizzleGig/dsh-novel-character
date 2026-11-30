@@ -1,10 +1,8 @@
 # dsh-novel-character
 
-<p align="left">
-  <a href="https://www.npmjs.com/package/dsh-novel-character"><img src="https://img.shields.io/badge/npm-v0.3.3-orange" alt="npm"></a><br>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license"></a><br>
-  <a href="https://github.com/DrizzleGig/dsh-novel-character"><img src="https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character?style=social" alt="GitHub Stars"></a>
-</p>
+[![npm version](https://img.shields.io/npm/v/dsh-novel-character.svg)](https://www.npmjs.com/package/dsh-novel-character)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character.svg)](https://github.com/DrizzleGig/dsh-novel-character/stargazers)
 
 DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物，让熟悉的角色与你展开对话。
 
