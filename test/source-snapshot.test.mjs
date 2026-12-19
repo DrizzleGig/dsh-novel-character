@@ -38,6 +38,17 @@ test("createWork writes an immutable normalized source snapshot and hash", async
   }
 });
 
+test("byte limits distinguish the exact ceiling from one extra byte, including custom ceilings", () => {
+  assert.equal(assertImportSize(MAX_IMPORT_BYTES), MAX_IMPORT_BYTES);
+  for (const [size,limit,expected] of [
+    [MAX_IMPORT_BYTES + 1, MAX_IMPORT_BYTES, /50 MiB.*超出 1 字节/],
+    [MAX_IMPORT_BYTES + 12345, MAX_IMPORT_BYTES, /50 MiB.*超出 12345 字节/],
+    [11, 10, /上限 10 字节.*超出 1 字节/],
+  ]) {
+    assert.throws(() => assertImportSize(size,limit), {code:"import-too-large",message:expected});
+  }
+});
+
 test("import limits and extensions fail early with clear codes", async () => {
   assert.doesNotThrow(() => assertSupportedFileName("book.epub"));
   assert.doesNotThrow(() => assertSupportedFileName("D:\\books\\book.TXT"));

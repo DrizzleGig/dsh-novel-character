@@ -195,13 +195,34 @@ test("empty card output preserves draft and successful extraction returns persis
   assert.deepEqual(result.card,await store.getCard(id));
 });
 
+test("misattributed deep cards preserve the saved draft and partial success reports the rejected quote", async t => {
+  const {svc,store} = await setup(t);
+  const {work} = await svc.importText({title:"药铺",text:"沈砚说道：“这药不对。”阿沅笑道：“你倒会挑。”\n阿沅答道：“出门了。”"});
+  const draft = await svc.createCard({workId:work.workId,name:"阿沅"});
+  assert.deepEqual(draft.attributes.find(a => a.key === "identity").evidence, []);
+  assert.deepEqual(draft.voiceSamples.map(s => s.text), ["你倒会挑。", "出门了。"]);
+  const wrong = {key:"identity",value:"在药铺辨药的人",quotes:["这药不对"]};
+  const build = attributes => svc.buildCard({characterId:draft.characterId,selection,llm:stream(JSON.stringify({attributes}))});
+  const rejected = await build([wrong]);
+  assert.equal(rejected.degraded,true);
+  assert.match(rejected.reason,/引文.*说话人/);
+  assert.deepEqual(await store.getCard(draft.characterId),draft);
+  const partial = await build([wrong,{key:"personality",value:"爱打趣",quotes:["你倒会挑"]}]);
+  assert.equal(partial.degraded,false);
+  assert.match(partial.warning,/引文.*说话人/);
+  const saved = await store.getCard(draft.characterId);
+  assert.equal(saved.revision,2);
+  assert.equal(saved.attributes.find(a=>a.key==="personality").value,"爱打趣");
+  assert.ok(!JSON.stringify(saved).includes(wrong.value));
+});
+
 test("path import preflights format and size, and client version matches package", async t => {
   const {dir} = await setup(t);
   const file = path.join(dir,"synthetic.txt");
   await writeFile(file,"模拟");
   assert.equal((await readImportFile(file)).toString(),"模拟");
   await truncate(file, MAX_IMPORT_BYTES + 1);
-  await assert.rejects(readImportFile(file),{code:"import-too-large"});
+  await assert.rejects(readImportFile(file),{code:"import-too-large",message:/50 MiB.*超出 1 字节/});
   await assert.rejects(readImportFile(file+".bin"),{code:"unsupported-file"});
   const pkg = JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
   assert.ok((await readFile(new URL("../client.js",import.meta.url),"utf8")).includes('PANEL_VERSION = "' + pkg.version + '"'));

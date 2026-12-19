@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.3.5";
+    const PANEL_VERSION = "0.3.6";
     const THEMES = [
       { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
       { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
@@ -271,7 +271,8 @@ window.__ModuleLoader__.load({
       const doImportFile = async (file) => {
         if (!file) return;
         await run(async () => {
-          if (file.size > 50 * 1024 * 1024) throw new Error("文件太大，请选择不超过 50 MiB 的文件。");
+          const limit = 50 * 1024 * 1024;
+          if (file.size > limit) throw new Error("文件太大。上限 50 MiB，超出 " + (file.size - limit) + " 字节。");
           const bytes = new Uint8Array(await file.arrayBuffer());
           const dataBase64 = toBase64(bytes);
           const r = unwrap(await remote.importFile(sessionId, {
@@ -322,6 +323,8 @@ window.__ModuleLoader__.load({
         await load(workId);
         if (deepCard && r.degraded !== false) {
           setNotice(`角色卡「${name}」已保存为草稿。深度生成未完成（${r.reason || "模型未返回有效结果"}）。`);
+        } else if (deepCard && r.warning) {
+          setNotice(`角色卡「${name}」已保存。${r.warning}。`);
         } else {
           setNotice(`角色卡「${name}」${deepCard ? "已深度生成" : "已建好"}，可以开始对话。`);
         }

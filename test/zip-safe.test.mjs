@@ -21,6 +21,12 @@ test("assertZipSafe accepts a small archive", () => {
   assert.equal(result.totalBytes, 5);
 });
 
+test("ZIP size checks report exact excess for entry and total limits", () => {
+  const zip = zipSync({ "a.txt": strToU8("hello") });
+  assert.throws(() => assertZipSafe(zip, { maxEntryBytes: 4 }), /单个文件太大.*上限 4 字节.*超出 1 字节/);
+  assert.throws(() => assertZipSafe(zip, { maxTotalBytes: 4 }), /解压后太大.*上限 4 字节.*超出 1 字节/);
+});
+
 test("assertZipSafe rejects a declared huge expansion before unzip", () => {
   const zip = zipSync({ "a.txt": strToU8("hello") });
   patchCentralUncompressed(zip, 300 * 1024 * 1024);

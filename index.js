@@ -226,6 +226,7 @@ const tools = [
         deep: Boolean(args.deep),
         degraded: built?.degraded ?? null,
         reason: built?.reason ?? null,
+        ...(built?.warning ? { warning: built.warning } : {}),
       };
     }),
   },
