@@ -27,9 +27,17 @@ test("installed plugin title is 角色 in Chinese and Characters in English", as
   assert.equal(en.name, "Characters");
 });
 
-test("the declared detail document exists and starts with the display name", async () => {
+test("the zh locale keeps the English name and Chinese description", async () => {
+  const zh = await readJson("locale/zh.json");
+  assert.equal(zh.meta.title, "Characters");
+  assert.match(zh.meta.description, /导入小说/);
+});
+
+test("the installed page falls back to the README", async () => {
   const zh = await readJson("locale/zh-CN.json");
-  assert.match(zh.meta.detail, /\.md$/);
-  const detail = await readFile(new URL(zh.meta.detail, root), "utf8");
-  assert.match(detail.split(/\r?\n/, 1)[0], /^# 角色/);
+  const en = await readJson("locale/en.json");
+  assert.equal(zh.meta.detail, undefined);
+  assert.equal(en.meta.detail, undefined);
+  const readme = await readFile(new URL("README.md", root), "utf8");
+  assert.match(readme.split(/\r?\n/, 1)[0], /^# dsh-novel-character/);
 });

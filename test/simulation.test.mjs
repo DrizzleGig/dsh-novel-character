@@ -129,7 +129,7 @@ test("20-turn simulation persists history, state, memory and resets safely", asy
     assert.ok(relationship.familiarity > 10);
 
     const memory = await store.getMemory(meta.sessionId);
-    assert.ok(memory.episodes.length >= 3, "reflection should write episodes at 6/12/18");
+    assert.equal(memory.episodes.length, 6, "41 messages cross six reflection thresholds");
     assert.ok(memory.episodes.some((e) => e.text.startsWith("episode-")));
 
     // Reopen like a restarted DSH: history and state must reload.

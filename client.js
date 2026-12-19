@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.3.1";
+    const PANEL_VERSION = "0.3.5";
     const THEMES = [
       { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
       { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
@@ -156,6 +156,7 @@ window.__ModuleLoader__.load({
       const [importTitle, setImportTitle] = React.useState("");
       const [importText, setImportText] = React.useState("");
       const [importPath, setImportPath] = React.useState("");
+      const [showImport, setShowImport] = React.useState(false);
       const [chatSessionId, setChatSessionId] = React.useState("");
       const [chatTitle, setChatTitle] = React.useState("");
       const [chatCharacterId, setChatCharacterId] = React.useState("");
@@ -171,6 +172,11 @@ window.__ModuleLoader__.load({
       const [messages, setMessages] = React.useState([]);
       const [inputText, setInputText] = React.useState("");
       const chatRef = React.useRef(null);
+      const sending = React.useRef(false);
+      const clearChat = React.useCallback(() => {
+        setChatSessionId(""); setChatCharacterId(""); setMessages([]); setChatTitle("");
+        setInputText(""); setShowEmoji(false); setAvatarEditor(""); setOperationId("");
+      }, []);
 
       const load = React.useCallback(async (preferredWorkId) => {
         if (!remote || !sessionId) { setPhase("error"); setError("面板服务还没挂载；请刷新或重装插件。"); return; }
@@ -188,6 +194,9 @@ window.__ModuleLoader__.load({
 
       const mergeLocalWork = React.useCallback((r) => {
         if (!r?.workId) return;
+        clearChat();
+        setShowImport(false);
+        setImportText(""); setImportPath(""); setImportTitle("");
         setWorkId(r.workId);
         setData((old) => {
           const works = old?.works ?? [];
@@ -205,7 +214,7 @@ window.__ModuleLoader__.load({
             ],
           };
         });
-      }, []);
+      }, [clearChat]);
 
       React.useEffect(() => { load(); }, [load]);
       React.useEffect(() => {
@@ -261,9 +270,10 @@ window.__ModuleLoader__.load({
 
       const doImportFile = async (file) => {
         if (!file) return;
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const dataBase64 = toBase64(bytes);
         await run(async () => {
+          if (file.size > 50 * 1024 * 1024) throw new Error("文件太大，请选择不超过 50 MiB 的文件。");
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const dataBase64 = toBase64(bytes);
           const r = unwrap(await remote.importFile(sessionId, {
             title: importTitle.trim() || file.name.replace(/\.[^.]+$/, ""),
             fileName: file.name,
@@ -285,7 +295,9 @@ window.__ModuleLoader__.load({
 
       const pickWork = (id) => {
         setWorkId(id);
-        setChatSessionId(""); setChatCharacterId(""); setMessages([]); setChatTitle("");
+        clearChat();
+        setShowImport(false);
+        setCandidates([]);
         loadCandidates(id);
       };
 
@@ -306,12 +318,26 @@ window.__ModuleLoader__.load({
 
       const doCreateCard = (name) => run(async () => {
         const r = unwrap(await remote.createCard(sessionId, { workId, name, deep: deepCard }));
+        if (!r?.characterId) throw new Error("没有收到角色卡，请刷新后确认。");
         await load(workId);
+        if (deepCard && r.degraded !== false) {
+          setNotice(`角色卡「${name}」已保存为草稿。深度生成未完成（${r.reason || "模型未返回有效结果"}）。`);
+        } else {
+          setNotice(`角色卡「${name}」${deepCard ? "已深度生成" : "已建好"}，可以开始对话。`);
+        }
         return r;
-      }, deepCard ? `角色卡「${name}」已深度生成；点「开始对话」。` : `角色卡「${name}」已建好；点「开始对话」。`);
+      });
+
+      const selectedChapter = () => {
+        const chapter = Number(memoryChapter);
+        if (!Number.isSafeInteger(chapter) || chapter < 1 || chapter > maxChapter) {
+          throw new Error(`请输入 1 到 ${maxChapter} 之间的整数章号。`);
+        }
+        return chapter;
+      };
 
       const doStart = (character) => run(async () => {
-        const chapter = Math.max(1, Number(memoryChapter) || 1);
+        const chapter = selectedChapter();
         const work = data?.works?.find((item) => item.workId === workId);
         const maxImported = Math.max(1, Number(work?.chapterCount) || chapter);
         const started = unwrap(await remote.start(sessionId, {
@@ -332,59 +358,84 @@ window.__ModuleLoader__.load({
 
       const doApplyBoundary = () => run(async () => {
         if (!chatSessionId) return null;
-        const chapter = Math.max(1, Number(memoryChapter) || 1);
+        const chapter = selectedChapter();
         const updated = unwrap(await remote.setBoundary(sessionId, { chatSessionId, chapterIndex: chapter }));
-        setChatBoundary(Number(updated.boundary?.characterAt ?? chapter));
+        const actual = Number(updated.boundary?.characterAt ?? chapter);
+        setChatBoundary(actual);
+        setMemoryChapter(actual);
+        setNotice(`从下一条消息起，角色记忆到第 ${actual} 章。历史消息仍保留，可能含后续章节信息。`);
         return updated;
-      }, `记忆范围已调整到第 ${Math.max(1, Number(memoryChapter) || 1)} 章；从下一条消息开始生效。历史消息仍保留，无法保证其中没有更高章节信息。`);
+      });
 
       const loadAvatar = async (characterId) => {
         const value = unwrap(await remote.getAvatar(sessionId, { characterId }));
         setAvatars((old) => ({ ...old, [characterId]: value }));
       };
 
-      const doSend = () => run(async () => {
+      const doSend = async () => {
+        if (busy || sending.current || !inputText.trim() || !chatSessionId) return;
+        sending.current = true;
+        try { await run(sendMessage); }
+        finally { sending.current = false; }
+      };
+
+      const sendMessage = async () => {
         const message = inputText.trim();
-        if (!message || !chatSessionId) return null;
         setInputText("");
-        setMessages((list) => [...list, { role: "user", text: message }]);
-        const started = unwrap(await remote.chatStart(sessionId, { chatSessionId, message }));
-        setOperationId(started.operationId);
+        const pending = { role: "user", text: message };
+        setMessages((list) => [...list, pending]);
+        let started;
         let terminal = false;
         try {
+          started = unwrap(await remote.chatStart(sessionId, { chatSessionId, message }));
+          setOperationId(started.operationId);
           const deadline = Date.now() + 30 * 60 * 1000;
           while (Date.now() < deadline) {
             const polled = unwrap(await remote.chatPoll(sessionId, { chatSessionId, operationId: started.operationId }));
             if (polled.status === "done") {
               terminal = true;
               const result = polled.result;
+              if (result.persistenceWarning) setNotice(result.persistenceWarning);
               setMessages((list) => [...list, { role: "assistant", text: result.reply, intention: result.intention }]);
               return result;
             }
             if (polled.status === "error") throw new Error(polled.error || "生成失败。");
             if (polled.status === "cancelled") {
               terminal = true;
+              setMessages(list => list.filter(item => item !== pending));
+              setInputText(current => current || message);
+              setNotice("已停止生成，本次消息未保存。");
               return null;
             }
             await new Promise((resolve) => setTimeout(resolve, polled.pollAfterMs ?? 300));
           }
           throw new Error("等待回复超时；已停止这次生成。");
+        } catch (error) {
+          setMessages(list => list.filter(item => item !== pending));
+          setInputText(current => current || message);
+          throw error;
         } finally {
-          if (!terminal) remote.chatCancel(sessionId, { chatSessionId, operationId: started.operationId }).catch(() => undefined);
+          if (!terminal && started?.operationId) remote.chatCancel(sessionId, { chatSessionId, operationId: started.operationId }).catch(() => undefined);
           setOperationId("");
         }
-      }, "");
+      };
 
-      const doStop = () => {
+      const doStop = async () => {
         if (!operationId) return;
-        remote.chatCancel(sessionId, { chatSessionId, operationId }).catch(() => undefined);
+        try {
+          const stopped = unwrap(await remote.chatCancel(sessionId, { chatSessionId, operationId }));
+          if (stopped?.status === "pending") setNotice("回复已进入保存阶段，将保留本次对话并停止反思。");
+        } catch {
+          setError("未能确认停止，请等待回复状态更新。");
+        }
       };
 
       const doReset = (mode) => run(async () => {
-        await remote.reset(sessionId, { chatSessionId, mode });
+        unwrap(await remote.reset(sessionId, { chatSessionId, mode }));
         setMessages([]);
+        setInputText("");
         return true;
-      }, mode === "forget" ? "已重置对话与关系记忆。" : "已清空对话，角色卡保留。");
+      }, mode === "forget" ? "已清除该角色的关系与记忆。其他会话保留历史文字，不再用于对话。" : "已清空对话，角色卡保留。");
 
       const works = data?.works ?? [];
       const activeWork = works.find((w) => w.workId === workId);
@@ -530,6 +581,7 @@ window.__ModuleLoader__.load({
           }, style.name))),
           h("div", { style: { display: "flex", gap: 2, background: C.line, borderRadius: 7, padding: 2, marginTop: 9 } },
             tabButton("web", "网页搜图"), tabButton("official", "官方匹配"), tabButton("upload", "上传")),
+          tab !== "upload" ? h("div", { style: S.sub }, "搜索会将关键词发送给所选图片或作品服务。") : null,
           tab === "web" ? h("div", null,
             h("div", { style: { ...S.row, marginTop: 8 } },
               h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, value: query, onChange: (e) => setQuery(e.target.value) }),
@@ -585,24 +637,23 @@ window.__ModuleLoader__.load({
           }, THEMES.map((item) => h("option", { key: item.id, value: item.id }, item.name))),
           h("button", { type: "button", style: S.ghost, onClick: () => load(workId), disabled: busy, title: "刷新" }, "刷新"),
         ),
-        h("div", { style: S.sub }, "导入一本小说，选一个人物；他会带着原著的记忆、口吻与边界跟你说话。聊天不会改动正文。"),
+        h("div", { style: S.sub }, "导入和草稿建卡在本机完成。深度建卡与聊天会把原文片段、角色资料或对话记忆发送给当前模型。"),
         data?.dataRoot ? h("div", { style: { color: C.faint, fontSize: 10.5, margin: "-4px 0 8px", wordBreak: "break-all" } }, `工作区：${data.dataRoot}`) : null,
         error ? h("div", { style: S.error }, error) : null,
         notice ? h("div", { style: S.notice }, notice) : null,
 
-        !works.length ? h("div", { style: S.card },
-          h("div", { style: { fontWeight: 600, marginBottom: 4 } }, "第一次见面"),
+        (!works.length || showImport) ? h("div", { style: S.card },
+          h("div", { style: { fontWeight: 600, marginBottom: 4 } }, works.length ? "导入新作品" : "第一次见面"),
           h("div", { style: S.label }, "作品名"),
           h("input", { style: S.input, value: importTitle, placeholder: "例如：山月记", onChange: (e) => setImportTitle(e.target.value) }),
           h("div", { style: S.label }, "正文（TXT/MD；也可以选文件）"),
           h("textarea", { style: S.area, value: importText, placeholder: "把小说/你的原创稿粘贴在这里……", onChange: (e) => setImportText(e.target.value) }),
           h("div", { style: { ...S.row, marginTop: 8 } },
             h("input", {
-              type: "file", accept: ".txt,.md,.markdown,.epub,.docx,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document", style: { fontSize: 12 },
+              type: "file", disabled: busy, accept: ".txt,.md,.markdown,.epub,.docx,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document", style: { fontSize: 12 },
               onChange: async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                setImportTitle(file.name.replace(/\.[^.]+$/, ""));
                 e.target.value = "";
                 await doImportFile(file);
               },
@@ -629,7 +680,10 @@ window.__ModuleLoader__.load({
           ),
           h("div", { style: { ...S.row, marginTop: 6 } },
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => loadCandidates(workId) }, "候选角色"),
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => { setCandidates([]); setImportText(""); setImportTitle(""); } }, "导入另一本"),
+            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => {
+              setShowImport(!showImport); setImportText(""); setImportTitle(""); setImportPath("");
+              setNotice(""); setError("");
+            } }, showImport ? "取消导入" : "导入另一本"),
           ),
         ) : null,
 
@@ -658,7 +712,7 @@ window.__ModuleLoader__.load({
             h("input", {
               type: "number", min: 1, max: maxChapter, value: memoryChapter,
               style: { ...S.input, width: 66, padding: "5px 7px" },
-              onChange: (e) => setMemoryChapter(Math.max(1, Math.min(maxChapter, Number(e.target.value) || 1))),
+              onChange: (e) => setMemoryChapter(e.target.value),
             }),
             h("span", { style: { color: C.muted, fontSize: 11.5 } }, `章 / 共 ${maxChapter} 章`),
             chatSessionId ? h("button", { type: "button", style: S.ghost, disabled: busy, onClick: doApplyBoundary }, "应用") : null,
@@ -684,7 +738,9 @@ window.__ModuleLoader__.load({
             h("div", { style: { fontWeight: 600, flex: 1 } }, `与 ${chatTitle} 的对话`),
             operationId ? h("button", { type: "button", style: S.ghost, onClick: doStop }, "停止") : null,
             h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("dialogue") }, "清空对话"),
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("forget") }, "忘记我"),
+            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => {
+              if (window.confirm("清空当前对话，并重置该角色所有会话的关系、记忆、身份和场景？其他会话的历史文字保留。")) doReset("forget");
+            } }, "忘记我"),
           ),
           h("div", { ref: chatRef, style: S.chat },
             messages.length ? messages.map((m, i) => h("div", { key: i, style: S.bubble(m.role === "user") }, renderRich(m.text))) : h("div", { style: S.empty }, "他还没开口。"),
@@ -695,7 +751,7 @@ window.__ModuleLoader__.load({
             h("input", {
               style: { ...S.input, flex: 1 }, value: inputText, placeholder: "说点什么……",
               onChange: (e) => setInputText(e.target.value),
-              onKeyDown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSend(); } },
+              onKeyDown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); doSend(); } },
             }),
             h("button", { type: "button", style: S.primary, disabled: busy || !inputText.trim(), onClick: doSend }, busy ? "…" : "说"),
           ),
@@ -714,7 +770,7 @@ window.__ModuleLoader__.load({
                 onClick: () => setInputText((value) => `${value}[sticker:${sticker.id}]`),
               }, h("span", { style: { fontSize: 17 } }, sticker.glyph), sticker.name))),
           ) : null,
-          h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "这是虚构角色互动；记忆只存在本机 .dsh-novel-character/。"),
+          h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "虚构角色互动。记忆保存在本机，相关片段会随对话发送给当前模型。"),
         ) : null,
 
       );

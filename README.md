@@ -1,8 +1,8 @@
 # dsh-novel-character
 
 [![npm version](https://img.shields.io/npm/v/dsh-novel-character.svg)](https://www.npmjs.com/package/dsh-novel-character)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character.svg)](https://github.com/DrizzleGig/dsh-novel-character/stargazers)
+[![License: MIT](https://img.shields.io/npm/l/dsh-novel-character.svg)](https://github.com/DrizzleGig/dsh-novel-character/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/DrizzleGig/dsh-novel-character.svg?style=social)](https://github.com/DrizzleGig/dsh-novel-character/stargazers)
 
 DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物，让熟悉的角色与你展开对话。
 
@@ -10,7 +10,7 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 
 角色不只是一个名字和一段人设，而是一个有来历、有口吻、有记忆，也会对你的话作出反应的对话对象。
 
-> 当前版本：**0.3.3（已发布）**。市场简介采用作者 2026-11-28 定稿；README 待作者最终修改。
+> 当前版本 **0.3.5** · [更新记录](CHANGELOG.md)
 
 ## 功能
 
@@ -30,23 +30,23 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 
 选择角色即可开始聊天。
 
-角色会结合自己的原文背景、语言习惯、心理状态和双方关系回应用户。每 6 轮对话进行一次反思，整理交流中值得保留的信息。
+角色会结合自己的原文背景、语言习惯、心理状态和双方关系回应用户。聊天时每累计 6 条消息触发一次反思，整理值得保留的信息。开场、你的每条消息和角色的每次回复各计 1 条。
 
-角色级关系和记忆可以跨会话继承，让下一次聊天能够接续之前的交流，而不是每次都从头开始。
+全文范围下，角色关系和记忆可以跨会话继承。限制到较早章节时，新关系和记忆只保存在当前会话，避免覆盖全文范围的记录。
 
 ### 3. 可调整的阅读边界
 
-插件使用三个边界控制角色能够接触的信息：
+插件记录三个位置。原文检索取读者进度和角色位置中较早的一项。
 
 - `readerThrough`：读者已经阅读到的位置。
 - `characterAt`：角色当前所处的故事位置。
-- `learnedAt`：角色已经掌握的信息位置。
+- `learnedAt`：记录角色学习进度，当前不参与原文检索上限计算。
 
-默认情况下，插件会记住已经导入的全文。用户可以在聊天中调整记忆范围，例如设置为「记忆到第 N 章」。
+默认范围为已导入的全文。开始对话前可输入正整数章号，聊天中也可以调整并点击「应用」。调低章号后，已有消息仍可查看，新对话上下文不再使用此前的消息。
 
 原文检索会执行硬过滤，避免直接检索到超出设定范围的内容。但这不代表能够绝对防止剧透，尤其需要注意角色自身已有知识与用户设定之间的边界。
 
-### 4. 0.3.0 更新
+### 4. 其他功能
 
 - 修复角色候选提取误抽问题，减少将「一边」「没好气的」「沉声喝」等普通词语或不完整片段识别为角色的情况。
 - 新增 12 套底色主题。
@@ -61,9 +61,9 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 1. 在 DSH 右侧面板打开「角色」，或使用 `character_*` 系列工具。
 2. 导入 TXT、MD、EPUB、DOCX 文件，或指定本机文件路径。
 3. 从提取出的候选人物中选择角色，建立角色卡。
-4. 查看角色的原文依据、口吻样本、关系和记忆。
+4. 在「人物」里选择角色和记忆章号。需要模型提取更多字段时，可在建卡前勾选「深度建卡」。
 5. 选择角色进入聊天，根据需要调整记忆到第 N 章。
-6. 在后续会话中继续与角色交流，角色级关系和记忆将得到继承。
+6. 需要换书时，点击「导入另一本」，可粘贴文本、选择文件或输入本机路径。
 
 ## 数据与隐私
 
@@ -75,12 +75,13 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 
 角色档案、对话相关记忆、原文快照及其他插件数据均由插件在该目录中管理。
 
-- 不联网搜索图片。
+- 选择网页搜图或作品匹配时，查询词会发送给百度、Bing、Bangumi、AniList 或 Kitsu 等对应服务。加载网络图片需要访问图片来源。
 - 不使用 AI 生成角色立绘。
 - 头像上传和表情资源均在本地使用。
 - 不修改小说正文。
 - 不读取或写入其他小说插件的数据目录。
-- 不主动将用户的小说内容上传到远程服务。
+- 导入和草稿建卡在本机完成。深度建卡、开场、聊天和反思会按需向 DSH 当前配置的模型发送原文片段、角色资料、对话或记忆。使用远程模型时，这些内容会离开本机。
+- 「清空对话」清除当前会话的消息与摘要，保留关系记忆。「忘记我」还会重置同一角色所有会话的关系、记忆、心理状态、用户身份和场景。其他会话的历史文字保留，后续角色对话不再使用。重置无法撤回已发给模型的内容。
 
 ## 已知限制
 
@@ -91,11 +92,17 @@ DSH 小说角色对话插件。导入你喜欢的小说，选择其中的人物�
 - 角色的语言和行为表现受原文资料、角色档案及模型能力影响，不保证完全还原原著人物。
 - 本地图片表情包（自定义贴纸）尚未实现；0.3.0 支持内置表情卡、emoji 和颜文字，角色可用 `[sticker:id]`。
 
+## 和其他小说工具的区别
+
+- character 管角色卡与角色对话；persona 管人设圣经、全书最高约束和人设驱动写法。
+- 通常先有稳定人设，再做角色对话；character 不写正文，也不替代 persona。
+- **选型页**：<https://drizzlegig.github.io/dsh-novel-kit/>
+
 ## 共同作者
 
-v0.3.0 共同作者：[@DrizzleGig](https://github.com/DrizzleGig)、MiyueWinter &lt;mingyue_11129@qq.com&gt;。其他贡献者可在 Issue / PR 中补充。
+[@DrizzleGig](https://github.com/DrizzleGig)、[@MiyueWinter](https://github.com/MiyueWinter)
 
-## 喜欢它?
+## 喜欢它？
 
 如果「书中人」帮你在阅读之外和喜欢的人物聊了起来，欢迎在 [GitHub](https://github.com/DrizzleGig/dsh-novel-character) 点 ⭐，也欢迎提 [Issue](https://github.com/DrizzleGig/dsh-novel-character/issues) 或 [PR](https://github.com/DrizzleGig/dsh-novel-character/pulls)。
 

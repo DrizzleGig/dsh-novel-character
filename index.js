@@ -6,7 +6,8 @@
  * novel plugin's directory.
  */
 import path from "node:path";
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
+import { readImportFile } from "./lib/import/limits.mjs";
 import { CharacterStore } from "./lib/store.mjs";
 import { CharacterService } from "./lib/character-service.mjs";
 import { TOOL_INJECT } from "./lib/inject.mjs";
@@ -94,7 +95,7 @@ const tools = [
       if (!text) {
         if (!args.path) fail("bad-args", "text 与 path 至少给一个");
         const file = path.isAbsolute(args.path) ? args.path : path.resolve(dir, args.path);
-        buffer = await readFile(file);
+        buffer = await readImportFile(file);
         fileName = path.basename(file);
         if (!title) title = fileName.replace(/\.[^.]+$/i, "");
       }
@@ -331,6 +332,7 @@ const tools = [
       const relationship = await service.store.getRelationship(meta.sessionId);
       const memory = await service.store.getMemory(meta.sessionId);
       const { turns } = await service.store.readTurns(meta.sessionId, 20);
+      await service.store.assertCurrent(meta);
       return {
         sessionId: meta.sessionId,
         characterId: meta.characterId,
@@ -341,14 +343,14 @@ const tools = [
         memory: memory
           ? { summary: memory.summary, episodes: memory.episodes?.slice(-5), offlineLife: memory.offlineLife?.slice(-3) }
           : null,
-        recentTurns: turns.slice(-6),
+        recentTurns: turns.filter(t => (t.epoch ?? 1) === (meta.contextEpoch ?? 1)).slice(-6),
       };
     }),
   },
   {
     name: "character_reset",
     description:
-      "重置会话：mode=dialogue 清对话与摘要（保留角色卡/关系）；mode=forget 同时清关系记忆。不删角色卡。",
+      "重置会话：dialogue 清当前对话与摘要，保留关系。forget 还清除该角色所有会话的关系、心理记忆、用户身份与场景。其他会话历史保留，不再用于推理。保留角色卡。",
     parameters: {
       type: "object",
       properties: {
@@ -363,7 +365,7 @@ const tools = [
     execute: guarded(async (args, exec) => {
       const dir = await requireDir(args, exec);
       const service = await serviceFor(dir, exec);
-      await service.store.resetSession(String(args.sessionId), args.mode === "forget" ? "forget" : "dialogue");
+      await service.resetSession(String(args.sessionId), args.mode === "forget" ? "forget" : "dialogue");
       return { ok: true, sessionId: args.sessionId, mode: args.mode ?? "dialogue" };
     }),
   },
