@@ -56,7 +56,18 @@ async function run(browser) {
       opening: async () => { throw Error("模拟模型不可用"); },
       chatStart: async () => { counts.sends++; return { operationId: "op_a" }; },
       chatPoll: async () => counts.sends === 1 ? { status: "error", error: "模拟失败" }
-        : { status: "done", result: { reply: "长回复".repeat(100) } },
+        : { status: "done", result: { reply: "长回复".repeat(100), turnId: "t_2" } },
+      inspectLine: async (_, target) => {
+        if (target.turnId !== "t_2" || target.chatSessionId !== "ss_a") throw Error("选中了错误的台词");
+        return {
+          chapter: 1, captured: true, correction: window.correction || "", note: window.note,
+          voice: [], applied: [], passages: [{chapterIndex: 1, chapterTitle: "灯下", text: "沈砚道：“在。”"}],
+          variants: [], question: "还在吗？", reply: "长回复".repeat(100),
+        };
+      },
+      correctLine: async (_, value) => { window.correction = value.text; return { correction: value.text }; },
+      saveNote: async (_, value) => { window.note = { ...value, tags: [value.tag] }; return { note: window.note }; },
+      forkTrial: async () => { await new Promise(resolve => setTimeout(resolve, 80)); throw Error("已有同名试演"); },
       reset: async () => { counts.resets++; return { ok: true }; },
     };
     const ctx = {
@@ -112,7 +123,38 @@ async function run(browser) {
       return box.bottom <= el.closest(".nc-panel").getBoundingClientRect().bottom &&
         document.elementFromPoint(box.left + 5, box.top + 5) === el;
     }));
+    for (const action of ["溯源", "摘录", "试演"]) {
+      await button(action).click();
+      await button("返回对话").waitFor();
+      await fit();
+      await button("返回对话").click();
+    }
   }
+  await input.fill("未发出的草稿");
+  await button("溯源").click();
+  await button("纠错").click();
+  await page.getByLabel("纠错说明").fill("掌柜就在后院");
+  await button("应用纠错").click();
+  await button("已纠错").waitFor();
+  await button("对话管理").click();
+  await button("掌柜就在后院").click();
+  await button("撤回纠错").click();
+  await button("摘录").click();
+  await page.getByLabel("我的批注").fill("记下来");
+  await button("保存摘录").click();
+  await button("已摘录").click();
+  assert.equal(await page.getByLabel("我的批注").inputValue(), "记下来");
+  await button("返回对话").click();
+  await button("试演").click();
+  const name = page.getByLabel("试演名称");
+  await name.fill("第二条路");
+  await button("新建试演").click();
+  await page.getByText("已有同名试演").waitFor();
+  await page.waitForFunction(() => document.activeElement === document.querySelector('[aria-label="试演名称"]'));
+  assert.equal(await name.inputValue(), "第二条路");
+  page.once("dialog", d => d.accept());
+  await page.keyboard.press("Escape");
+  assert.equal(await input.inputValue(), "未发出的草稿");
   await button("对话管理").click();
   await button("忘记我").click();
   await button("确认忘记我").waitFor();
@@ -128,7 +170,7 @@ async function run(browser) {
   assert.equal(await input.count(), 0);
   assert.deepEqual(await page.evaluate(() => window.counts), { creates: 1, starts: 1, sends: 2, resets: 1 });
   assert.deepEqual(errors, []);
-  console.log("Edge sidebar passed: retry, search #60, double click, failure recovery, 5 widths, confirmation, DSH session switch.");
+  console.log("Edge sidebar passed: retry, search #60, double click, failure recovery, 5 widths, corrections, excerpts, branch form focus, confirmation, DSH session switch.");
 }
 
 (async () => {

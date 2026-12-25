@@ -34,6 +34,10 @@ window.__ModuleLoader__.load({
         invoke("createCard", [param("options", obj)]),
         invoke("start", [param("options", obj)]),
         invoke("readConversation", [param("options", obj)]),
+        invoke("inspectLine", [param("options", obj)]),
+        invoke("correctLine", [param("options", obj)]),
+        invoke("forkTrial", [param("options", obj)]),
+        invoke("removeExcerpt", [param("options", obj)]),
         invoke("opening", [param("options", obj)]),
         invoke("setBoundary", [param("options", obj)]),
         invoke("getAvatar", [param("options", obj)]),
@@ -53,7 +57,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.3.7";
+    const PANEL_VERSION = "0.4.0";
     const THEMES = [
       { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
       { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
@@ -139,6 +143,9 @@ window.__ModuleLoader__.load({
     };
 
     const ICONS = {
+      trace: "M4 5h9M4 10h5m-5 5h3m13-1a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-1.5 3.5L22 21",
+      note: "M6 3h12v18l-6-4-6 4ZM9 8h6m-6 4h4",
+      trial: "M6 19V8m0 8c0-7 12-1 12-9M4 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0Zm12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM4 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z",
       book: "M12 6C9 4 5 4 2 4.5v14C5 18 9 18 12 20c3-2 7-2 10-1.5v-14C19 4 15 4 12 6v14",
       chat: "M7 19 3 21l1.3-4.6A9 9 0 0 1 3 11c0-4.5 4-8 9-8s9 3.5 9 8-4 8-9 8a10 10 0 0 1-5-1M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 16c1-4 9-4 10 0",
       refresh: "M20 10a8 8 0 1 0-1 7M20 4v6h-6",
@@ -196,6 +203,24 @@ window.__ModuleLoader__.load({
       .nc-panel .nc-chat {display:flex;flex-direction:column;height:100%;min-height:260px;overflow:hidden}
       .nc-panel .nc-tray {overflow:auto;max-height:45%;flex:none;padding:12px 14px;background:var(--nc-card);border-bottom:1px solid var(--nc-line)}
       .nc-panel .nc-history {padding:14px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
+      .nc-panel .nc-reply {max-width:calc(100% - 38px)}
+      .nc-panel .nc-actions {display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin-top:3px}
+      .nc-panel .nc-actions button {display:inline-flex;align-items:center;gap:4px;border:0;padding:4px 7px;background:transparent;color:var(--nc-muted);border-radius:7px;min-height:31px;cursor:pointer;font-size:12px}
+      .nc-panel .nc-actions button:is(:hover,[data-marked]) {color:var(--nc-accent);background:var(--nc-soft)}
+      .nc-panel [data-picked] .nc-speech {box-shadow:0 0 0 2px var(--nc-accent)}
+      .nc-panel .nc-quote {white-space:pre-wrap;line-height:1.75;border-left:3px solid var(--nc-accent);padding:7px 12px;background:var(--nc-soft);border-radius:2px 8px 8px 2px;margin:8px 0 12px;max-height:12em;overflow:auto}
+      .nc-panel .nc-ribbon {display:flex;flex-wrap:wrap;gap:3px;flex:none;align-items:center;background:var(--nc-soft);padding:3px 10px;color:var(--nc-accent)}
+      .nc-panel .nc-detail {display:flex;flex-direction:column;height:100%}
+      .nc-panel .nc-detail .nc-main {overflow:auto;width:100%;flex:1}
+      .nc-panel .nc-detail details {border-top:1px solid var(--nc-line);padding:5px 0}
+      .nc-panel .nc-detail summary {font-weight:600;padding-block:8px}
+      .nc-panel .nc-detail textarea {min-height:86px;resize:vertical;line-height:1.65}
+      .nc-panel .nc-tag {font-size:12px;color:var(--nc-accent);background:var(--nc-soft);border-radius:6px;padding:2px 7px;flex:none}
+      @container (max-width:320px) {
+        .nc-panel .nc-actions button {padding-inline:4px;gap:3px}
+        .nc-panel .nc-segments button {font-size:12px}
+        .nc-panel .nc-history {padding-inline:10px}
+      }
       .nc-panel .nc-compose {margin:6px 12px 12px;background:var(--nc-card);border:1px solid var(--nc-line);border-radius:14px;padding:10px;box-shadow:0 3px 12px #101c1508}
       .nc-panel .nc-compose:focus-within {border-color:var(--nc-accent)}
       .nc-panel .nc-compose textarea {display:block;width:100%;height:54px;border:0;background:transparent;outline:none;resize:none;line-height:1.6;padding:1px 3px;font-size:14px}
@@ -379,6 +404,37 @@ window.__ModuleLoader__.load({
       );
     };
 
+    const noteTypes = ["人物动机", "口吻样本", "存疑", "其他"];
+    const lineTitles = { trace: "台词溯源与纠错", note: "摘录对话", trial: "剧情试演" };
+    const tagPicker = (tag, change, disabled, all = false) =>
+      h("select", { "aria-label": "摘录分类", disabled, value: tag, style: { ...S.input, width: "auto" },
+        onChange: e => change(e.target.value) },
+        all && h("option", { value: "" }, "全部分类"),
+        noteTypes.map(t => h("option", { key: t }, t)));
+
+    function Sources({ info }) {
+      if (!info.captured) return h("div", { style: S.empty }, "旧消息未记录来源。仍可为后续对话补充纠错说明。");
+      const passages = info.passages || [];
+      const hits = passages.flatMap(p => (p.speeches || []).filter(s => s.matched).map(s => ({ ...s, chapter: p.chapterIndex })));
+      return h("div", { style: { marginBottom: 13 } },
+        h("div", { className: "nc-line", style: { marginBottom: 5 } },
+          h("strong", { style: fill }, "当时提供给模型的材料"), h("span", { className: "nc-tag" }, `${passages.length} 段原文`)),
+        h("div", { style: { ...metaText, marginBottom: 8 } }, "同句按文字匹配，说话人由规则识别。模型可能改写或自行发挥，请对照原文判断。"),
+        hits.map((s, i) => h("div", { key: i, style: { marginBottom: 8 } },
+          h("span", { style: { color: C.accent, fontWeight: 600 } }, `第 ${s.chapter} 章 · ${s.speaker}`), "「", s.text, "」")),
+        !hits.length && h("div", { style: S.sub }, "未匹配到带说话人标记的同句。"),
+        passages.map((p, i) => h("details", { key: i },
+          h("summary", null, p.chapterTitle || `第 ${p.chapterIndex} 章原文`, p.changed ? "（已变更）" : ""),
+          p.changed ? h("div", { style: S.sub }, "本机原文缺失或与生成时不一致，无法复核这一段。")
+          : h("div", { className: "nc-quote" }, p.text))),
+        h("details", null, h("summary", null, "角色卡与口吻样本"),
+          h("div", { style: S.sub }, `角色卡版本 ${info.revision || 1} · ${info.voice.length} 条口吻样本`),
+          info.voice.map((v, i) => h("div", { key: i, style: { marginBottom: 6 } }, "「", v.text, "」"))),
+        h("details", null, h("summary", null, "当时的记忆与纠错"),
+          h("div", { className: "nc-quote" }, info.memory || "尚无记忆"),
+          info.applied.length ? info.applied.map((v, i) => h("div", { key: i }, "纠错 · ", v)) : h("div", { style: S.sub }, "当时没有纠错说明。")));
+    }
+
     function Panel({ sessionId, remote }) {
       const [phase, setPhase] = React.useState("loading");
       const [error, setError] = React.useState("");
@@ -406,11 +462,23 @@ window.__ModuleLoader__.load({
       const [showEmoji, setShowEmoji] = React.useState(false);
       const [messages, setMessages] = React.useState([]);
       const [inputText, setInputText] = React.useState("");
+      const [branch, setBranch] = React.useState(null);
+      const [corrections, setCorrections] = React.useState([]);
+      const [localOnly, setLocalOnly] = React.useState(false);
+      const [detail, setDetail] = React.useState(null);
+      const [picked, setPicked] = React.useState("");
+      const [gapAfter, setGapAfter] = React.useState(0);
+      const [bookmarks, setBookmarks] = React.useState(null);
+      const [noteTag, setNoteTag] = React.useState("");
+      const [lineBusy, setLineBusy] = React.useState("");
+      const detailRef = React.useRef(null);
       const chatRef = React.useRef(null);
       const sending = React.useRef(false);
       const clearChat = React.useCallback(() => {
         setChatSessionId(""); setChatCharacterId(""); setMessages([]); setChatTitle("");
         setInputText(""); setShowEmoji(false); setAvatarEditor(""); setOperationId("");
+        setDetail(null); setPicked(""); setGapAfter(0); setBranch(null);
+        setCorrections([]); setLocalOnly(false);
       }, []);
 
 
@@ -467,6 +535,7 @@ window.__ModuleLoader__.load({
         const work = data?.works?.find(w => w.workId === workId);
         setMemoryChapter(work?.chapterCount || 1);
         setIdentity(""); setScene(""); setDeepCard(false);
+        setBookmarks(null); setNoteTag("");
       }, [workId]);
       React.useEffect(() => {
         try { window.localStorage.setItem("dsh-novel-character.theme", themeId); } catch { /* ignore */ }
@@ -489,11 +558,29 @@ window.__ModuleLoader__.load({
       }, [data?.characters, workId, remote, sessionId]);
       React.useEffect(() => {
         const el = chatRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
-      }, [messages, operationId]);
+        if (!el || detail) return;
+        const target = el.querySelector("[data-picked]");
+        if (!target) el.scrollTop = el.scrollHeight;
+        else {
+          target.scrollIntoView({ block: "center" });
+          target.querySelector("button")?.focus({ preventScroll: true });
+        }
+      }, [messages, operationId, detail, picked]);
       React.useEffect(() => {
-        if (chatSessionId) composeRef.current?.focus({ preventScroll: true });
-      }, [chatSessionId]);
+        if (detail) {
+          if (detailRef.current) detailRef.current.scrollTop = 0;
+          rootRef.current?.querySelector(".nc-detail button")?.focus({ preventScroll: true });
+        } else if (chatSessionId && !picked) composeRef.current?.focus({ preventScroll: true });
+      }, [chatSessionId, detail?.turnId, picked]);
+      React.useEffect(() => {
+        if (!detail || busy || !error) return;
+        // Disabling the submit button during a request sends focus to the host.
+        // Restore it here so the author can edit the draft or press Escape.
+        if (detailRef.current) {
+          detailRef.current.scrollTop = 0;
+          detailRef.current.querySelector("input,textarea")?.focus({ preventScroll: true });
+        }
+      }, [busy, error, detail?.turnId]);
 
       const run = async (fn, okText) => {
         if (pendingTask.current) return;
@@ -599,12 +686,16 @@ window.__ModuleLoader__.load({
       };
 
 
-      const enterChat = (character, session, history = []) => {
+      const enterChat = (character, session, history = [], focusTurnId = "") => {
         const b = session.boundary;
         const chapter = effectiveChapter(b, maxChapter);
         setChatSessionId(session.sessionId); setChatCharacterId(character.characterId);
         setChatTitle(character.name); setChatBoundary(chapter); setBoundary(b);
-        setMemoryChapter(chapter); setMessages(history);
+        setBranch(session.branch ?? null); setDetail(null); setPicked(focusTurnId);
+        setCorrections(session.corrections || []); setLocalOnly(!!session.localOnly);
+        setMemoryChapter(chapter); setGapAfter(session.gapAfter || 0);
+        setMessages(history.map((m, i) => ({ ...m, turnId: session.turnIds?.[i],
+          saved: session.saved?.includes(session.turnIds?.[i]) })));
         setInputText(drafts.current.get(session.sessionId) || "");
         setShowEmoji(false); setTray(""); setAvatarEditor(""); setSettings(false);
         setPartial(!!session.omitted); setOpeningFailed(false);
@@ -623,34 +714,47 @@ window.__ModuleLoader__.load({
         setIdentity(""); setScene("");
         try {
           const opened = unwrap(await remote.opening(sessionId, { chatSessionId: started.session.sessionId }));
-          setMessages([{ role: "assistant", text: opened.text }]);
+          setMessages([{ role: "assistant", text: opened.text, turnId: opened.turn?.turnId }]);
         } catch (e) {
           setOpeningFailed(true);
           throw new Error("开场未完成，可以直接发消息或返回后继续对话。" + (e.message || e));
         }
       });
 
-      const resume = (character, session) => run(async () => {
-        const chapter = effectiveChapter(session.boundary, maxChapter);
-        const limit = selectedChapter();
-        if ((chapter > limit || session.boundary?.mode === "author") &&
-          !window.confirm(`这段对话使用${session.boundary?.mode === "author" ? "作者模式（全文）" : "第 " + chapter + " 章"}，可能含后续信息。按原范围继续吗？`)) return;
-        const result = unwrap(await remote.readConversation(sessionId, {
-          workId, characterId: character.characterId, chatSessionId: session.sessionId,
-        }));
-        if (result.sessionId !== session.sessionId ||
-          effectiveChapter(result.boundary, maxChapter) !== chapter ||
-          result.boundary?.mode !== session.boundary?.mode) {
-          throw new Error("会话范围已变化，请刷新后重新选择。");
-        }
-        enterChat(character, result, result.messages);
-      });
-
-      const leaveChat = () => run(async () => {
+      const keepDraft = () => {
+        if (!chatSessionId) return;
         if (inputText) drafts.current.set(chatSessionId, inputText);
         else drafts.current.delete(chatSessionId);
+      };
+      const switchConversation = async (character, session, focusTurnId, created = false) => {
+        if (!character) throw new Error("未找到原角色，请刷新作品。");
+        const chapter = effectiveChapter(session.boundary, maxChapter);
+        const limit = chatSessionId ? chatBoundary : selectedChapter();
+        const allow = b => created || (effectiveChapter(b, maxChapter) <= limit && b?.mode !== "author") ||
+          window.confirm(`这段对话使用${b?.mode === "author" ? "作者模式（全文）" : "第 " + effectiveChapter(b, maxChapter) + " 章"}，可能含后续信息。按原范围继续吗？`);
+        if (session.boundary && !allow(session.boundary)) return;
+        const result = unwrap(await remote.readConversation(sessionId, {
+          workId, characterId: character.characterId, chatSessionId: session.sessionId,
+          ...(focusTurnId ? { focusTurnId } : {}),
+        }));
+        if (result.sessionId !== session.sessionId || (session.boundary && (
+          effectiveChapter(result.boundary, maxChapter) !== chapter ||
+          result.boundary?.mode !== session.boundary?.mode))) {
+          throw new Error("会话范围已变化，请刷新后重新选择。");
+        }
+        if (!session.boundary && !allow(result.boundary)) return;
+        keepDraft();
+        enterChat(character, result, result.messages, focusTurnId);
+      };
+      const resume = (character, session, focusTurnId) => run(() => switchConversation(character, session, focusTurnId));
+
+      const leaveChat = (toNotes = false) => run(async () => {
+        keepDraft();
         setMemoryChapter(chatBoundary);
-        clearChat(); setTray(""); changeView("cards");
+        if (toNotes) { setSearch(""); setNoteTag(""); }
+        if (view === "notes" || toNotes) await loadNotes(chatBoundary);
+        else changeView(view === "history" ? "history" : "cards");
+        clearChat(); setTray("");
         await load(workId);
       });
 
@@ -659,6 +763,12 @@ window.__ModuleLoader__.load({
         const chapter = selectedChapter();
         const updated = unwrap(await remote.setBoundary(sessionId, { chatSessionId, chapterIndex: chapter }));
         const actual = Number(updated.boundary?.characterAt ?? chapter);
+        if (actual < chatBoundary) {
+          setCorrections([]);
+          if (branch) setBranch({ ...branch, detached: true });
+          setMessages(list => list.map(m => ({ ...m, retired: true })));
+          setPicked("");
+        }
         setChatBoundary(actual); setBoundary(updated.boundary); setTray("");
         setMemoryChapter(actual);
         setNotice(`从下一条消息起，角色记忆到第 ${actual} 章。历史消息仍保留，可能含后续章节信息。`);
@@ -679,7 +789,7 @@ window.__ModuleLoader__.load({
 
       const sendMessage = async () => {
         const message = inputText.trim();
-        setInputText(""); setShowEmoji(false);
+        setInputText(""); setShowEmoji(false); setPicked("");
         drafts.current.delete(chatSessionId);
         const pending = { role: "user", text: message };
         setMessages((list) => [...list, pending]);
@@ -695,7 +805,7 @@ window.__ModuleLoader__.load({
               terminal = true;
               const result = polled.result;
               if (result.persistenceWarning) setNotice(result.persistenceWarning);
-              setMessages((list) => [...list, { role: "assistant", text: result.reply, intention: result.intention }]);
+              setMessages((list) => [...list, { role: "assistant", text: result.reply, turnId: result.turnId, intention: result.intention }]);
               return result;
             }
             if (polled.status === "error") {
@@ -742,10 +852,13 @@ window.__ModuleLoader__.load({
       const doReset = (mode) => run(async () => {
         unwrap(await remote.reset(sessionId, { chatSessionId, mode }));
         setMessages([]); setTray(""); setPartial(false); setOpeningFailed(false);
+        setPicked(""); setGapAfter(0);
+        setCorrections([]);
+        if (branch) setBranch({ ...branch, detached: true });
         drafts.current.delete(chatSessionId);
         setInputText("");
         return true;
-      }, mode === "forget" ? "已清除该角色的关系与记忆。其他会话保留历史文字，不再用于对话。" : "已清空对话，角色卡保留。");
+      }, mode === "forget" ? (branch ? "已重置本条试演，其他对话不变。" : "已清除该角色的关系与记忆。其他会话保留历史文字，不再用于对话。") : "已清空对话，角色卡保留。");
 
       const works = data?.works ?? [];
       const activeWork = works.find((w) => w.workId === workId);
@@ -807,18 +920,21 @@ window.__ModuleLoader__.load({
       const limit = chatSessionId ? Math.min(maxChapter, boundary?.readerThrough || maxChapter) : maxChapter;
       const filterName = c => [c.name, ...(c.aliases || [])].join(" ").toLowerCase().includes(search.trim().toLowerCase());
       const chapterField = h("label", { style: S.row },
-        h("span", { style: metaText }, "角色记忆到第"),
+        h("span", { style: metaText }, view === "notes" && !chatSessionId ? "摘录至第" : "角色记忆到第"),
         h("input", { type: "number", min: 1, max: limit, value: memoryChapter, disabled: busy,
           "aria-label": "角色记忆章号", style: { ...S.input, width: 72, padding: "5px 7px" },
           onChange: e => { setMemoryChapter(e.target.value); setError(""); } }),
-        h("span", { style: metaText }, `章 / 共 ${maxChapter} 章`));
+        h("span", { style: metaText }, view === "notes" && !chatSessionId ? "章" : `章 / 共 ${maxChapter} 章`));
 
+      const excerptSaved = "已保存到本书的摘录本。";
       const feedback = (error || notice) && h("div", {
         role: error ? "alert" : "status",
         style: { ...S.row, flexWrap: "nowrap", background: C.soft, borderRadius: 9, padding: "4px 6px 4px 10px",
           margin: chatSessionId ? "6px 12px" : "0 0 10px", maxHeight: "24%", overflowY: "auto", flexShrink: 0,
           color: error ? C.danger : C.ink, fontSize: 12.5 } },
         h("span", { style: fill }, error || notice),
+        !error && notice === excerptSaved && h("button", { type: "button", style: subtle, disabled: busy,
+          onClick: () => leaveChat(true) }, "查看摘录"),
         iconButton("close", "关闭提示", () => { setError(""); setNotice(""); }));
 
       const renderImport = () => h("div", null,
@@ -927,17 +1043,155 @@ window.__ModuleLoader__.load({
         `${s.turnCount} 条消息`,
       ].filter(Boolean).join(" · ");
 
-      const renderHistory = () => h("div", { className: "nc-list" },
-        h("div", { style: metaText }, recent.length ? "本书最近 20 段对话，点击按原章节继续。" : "本书还没有对话。"),
-        recent.map(s => {
+      const trials = (data?.trials ?? []).filter(s => s.workId === workId && characters.some(c => c.characterId === s.characterId));
+      const lineTarget = turnId => ({ workId, characterId: chatCharacterId, chatSessionId, turnId });
+      const openLine = (turnId, section) => run(async () => {
+        setLineBusy(lineTitles[section]);
+        try {
+          const info = unwrap(await remote.inspectLine(sessionId, { ...lineTarget(turnId), section }));
+          setShowEmoji(false); setTray(""); setMemoryChapter(chatBoundary); setPicked(turnId);
+          setDetail({ turnId, section, info, tag: info.note?.tags?.[0] ?? noteTypes[0],
+            text: section === "trace" ? info.correction : section === "note" ? info.note?.comment ?? "" : "" });
+        } finally { setLineBusy(""); }
+      });
+      const canClose = () => {
+        const { section, text, tag, info } = detail;
+        const dirty = section === "note" ? text !== (info.note?.comment || "") || tag !== (info.note?.tags?.[0] ?? noteTypes[0])
+          : text !== (section === "trace" ? info.correction : "");
+        return !dirty || window.confirm("放弃未保存的修改并离开？");
+      };
+      const closeLine = () => {
+        if (canClose()) { setDetail(null); setNotice(""); setError(""); }
+      };
+      const saveLine = (remove = false) => run(async () => {
+        const { section, turnId, text, tag, info } = detail;
+        const target = lineTarget(turnId);
+        if (section === "trial") {
+          const child = unwrap(await remote.forkTrial(sessionId, { ...target, name: text, allowTextOnly: !info.captured }));
+          setDetail(null);
+          try {
+            await switchConversation(characters.find(c => c.characterId === chatCharacterId), child, turnId, true);
+          } catch (e) { throw new Error("试演已保存，可从最近对话打开。" + e.message); }
+          return;
+        }
+        if (section === "note") {
+          unwrap(await remote.saveNote(sessionId, { ...target, kind: "exchange", tag, comment: text, version: info.note?.version }));
+          setMessages(list => list.map(m => m.turnId === turnId ? { ...m, saved: true } : m));
+          setNotice(excerptSaved);
+        } else {
+          unwrap(await remote.correctLine(sessionId, { ...target, text: remove ? "" : text, previous: info.correction }));
+          setCorrections(items => items.filter(c => c.turnId !== turnId).concat(remove ? [] : [{ turnId, text: text.trim() }]));
+          if (!remove) setLocalOnly(true);
+          setNotice(remove ? "已撤回说明，之前的对话与记忆保留。" : "已纠错，下一轮开始应用。");
+        }
+        setDetail(null);
+      });
+      const renderDetail = () => {
+        const { section, info, text, tag, turnId } = detail;
+        const isNote = section === "note";
+        const input = { value: text, disabled: busy, onChange: e => setDetail({ ...detail, text: e.target.value }) };
+        const isTrial = section === "trial";
+        const limit = isTrial ? 40 : isNote ? 600 : 400;
+        const editing = section === "trace" && info.correction;
+        const label = isTrial ? "试演名称" : isNote ? "我的批注" : "纠错说明";
+        const submit = isTrial ? (info.captured ? "新建试演" : "仅复制对话并试演") : isNote ? (info.note ? "更新摘录" : "保存摘录") : "应用纠错";
+        return h("div", { className: "nc-detail" },
+          h("div", { className: "nc-line", style: { padding: "10px 12px", background: C.card, borderBottom: "1px solid " + C.line } },
+            iconButton("back", "返回对话", closeLine, busy),
+            h("strong", { style: { ...fill, fontSize: 15 } }, lineTitles[section]),
+            section === "trace" && h("button", { type: "button", style: subtle, disabled: busy,
+              onClick: () => {
+                detailRef.current?.querySelector("textarea")?.focus();
+                if (detailRef.current) detailRef.current.scrollTop = detailRef.current.scrollHeight;
+              } }, editing ? "修改" : "纠错"),
+            h("span", { className: "nc-tag" }, `第 ${info.chapter} 章`)),
+          feedback,
+          h("div", { className: "nc-main", ref: detailRef },
+            h("div", { style: metaText }, chatTitle, " · ", branch?.name || "原对话"),
+            h("div", { className: "nc-quote" },
+              info.question && h("div", { style: { ...metaText, marginBottom: 4 } }, "你 · ", info.question),
+              info.reply),
+            section === "trace" && h(Sources, { info }),
+            h("div", { style: S.card },
+              h("div", { className: "nc-line", style: { marginBottom: 8 } },
+                h("strong", { style: fill }, label),
+                isNote && tagPicker(tag, t => setDetail({ ...detail, tag: t }), busy),
+                h("span", { style: metaText }, `${text.length}/${limit}`)),
+              isTrial ? h("input", { ...input, style: S.input, maxLength: limit, "aria-label": label, placeholder: "例如：如果当晚没有交出药方" })
+              : h("textarea", { ...input, style: S.input, maxLength: limit, "aria-label": label, rows: 3,
+                placeholder: isNote ? "记下这句值得保留的原因（可选）" : "例如：这句话是阿沅说的，沈砚当时并不在场。" }),
+              h("div", { style: { ...metaText, margin: "7px 0 12px" } }, isTrial
+                ? (info.captured ? "从这句之后另写一条线，沿用当时的记忆与关系。后续对话彼此独立。" : "旧消息没有状态快照。只复制到此处的对话，关系与记忆从空白开始。")
+                : isNote ? "保留这组对话和批注。仅存本机，不发给模型。清空对话后仍可阅读。"
+                : "只影响这段对话的后续回复，原台词不变。说明会发给模型，此后关系和记忆不再写回角色档案。"),
+              h("div", { style: { ...S.row, justifyContent: "flex-end" } },
+                section === "trace" && info.correction && h("button", { type: "button", style: subtle, disabled: busy, onClick: () => saveLine(true) }, "撤回纠错"),
+                h("button", { type: "button", style: action, disabled: busy || (!isNote && !text.trim()) ||
+                  (section === "trace" && text.trim() === info.correction), onClick: () => saveLine() }, icon(isTrial ? "trial" : isNote ? "note" : "trace"), submit))),
+            isTrial && h("div", { className: "nc-list" },
+              h("strong", null, "同一起点 · 首轮对照"),
+              h("div", { style: metaText }, "只显示当前章节范围内仍能定位起点的对话。"),
+              info.variants.map(v => h("div", { key: v.sessionId, style: { ...S.card, margin: 0 } },
+                h("div", { className: "nc-line" },
+                  h("strong", { style: fill }, v.branch?.name || "原对话"),
+                  v.sessionId === chatSessionId ? h("span", { className: "nc-tag" }, "当前")
+                  : h("button", { type: "button", style: subtle, disabled: busy, onClick: () => {
+                    if (canClose()) resume(characters.find(c => c.characterId === chatCharacterId), v, turnId);
+                  } }, "切换", icon("arrow", 14))),
+                v.question && h("div", { style: { ...metaText, margin: "4px 0" } }, "你 · ", v.question),
+                h("div", { style: { whiteSpace: "pre-wrap" } }, v.reply || "还没有新回复"))))));
+      };
+
+      const loadNotes = async (chapter = selectedChapter()) => {
+        const result = unwrap(await remote.notes(sessionId, { workId, kind: "exchange", chapter }));
+        setBookmarks({ ...result, chapter, workId });
+        if (view !== "notes") changeView("notes");
+      };
+      const removeNote = n => run(async () => {
+        if (!window.confirm("删除这条摘录和批注？原对话会保留。")) return;
+        unwrap(await remote.removeExcerpt(sessionId, { workId, characterId: n.characterId, noteId: n.noteId, version: n.version }));
+        await loadNotes();
+        setNotice("摘录已删除。");
+      });
+      const renderNotes = () => {
+        const current = bookmarks?.workId === workId && bookmarks.chapter === Number(memoryChapter);
+        const character = n => characters.find(c => c.characterId === n.characterId);
+        const items = current ? bookmarks.notes.filter(n => (!noteTag || n.tags.includes(noteTag)) &&
+          [character(n)?.name, n.quote, n.question, n.branchName, n.comment].join(" ").toLowerCase().includes(search.trim().toLowerCase())) : [];
+        return h("div", { className: "nc-list" },
+          h("div", { className: "nc-tools" }, chapterField, h("button", { type: "button", style: pill, disabled: busy, onClick: () => run(() => loadNotes()) }, "查看")),
+          h("div", { className: "nc-line" }, h("input", { type: "search", value: search, "aria-label": "搜索摘录", style: { ...S.input, ...fill },
+            placeholder: "搜索角色、对话或批注", onChange: e => setSearch(e.target.value) }), tagPicker(noteTag, setNoteTag, busy, true)),
+          h("div", { style: metaText }, !current ? "点击查看，载入所选章节范围内的摘录。" :
+            `${items.length} 条摘录${bookmarks.hidden ? " · 已隐藏后续章节 " + bookmarks.hidden + " 条" : ""}`),
+          current && !items.length && h("div", { style: S.empty }, search || noteTag ? "没有符合条件的摘录。" : "在角色回复下点击「摘录」，把关键的一问一答留在这里。"),
+          items.map(n => h("div", { key: n.noteId, style: { ...S.card, margin: 0 } },
+            h("div", { className: "nc-line" }, icon("note", 16), h("strong", { style: fill }, character(n)?.name || "原角色"),
+              h("span", { className: "nc-tag" }, n.tags[0])),
+            h("div", { style: metaText }, `第 ${n.chapterIndex} 章 · ${n.branchName || "原对话"}`),
+            h("div", { className: "nc-quote" }, n.question && h("div", { style: metaText }, "你 · ", n.question), n.quote),
+            n.comment && h("div", { style: { whiteSpace: "pre-wrap", marginBottom: 8 } }, n.comment),
+            h("div", { className: "nc-line" },
+              h("button", { type: "button", style: subtle, disabled: busy, onClick: () => resume(character(n), { sessionId: n.sessionId }, n.turnId) },
+                "定位原句", icon("arrow", 14)),
+              h("span", { style: fill }),
+              h("button", { type: "button", style: { ...subtle, color: C.danger }, disabled: busy, onClick: () => removeNote(n) }, "删除摘录")))));
+      };
+
+      const historyItem = s => {
           const c = characters.find(item => item.characterId === s.characterId);
           return h("button", { type: "button", key: s.sessionId, disabled: busy, className: "nc-line",
             style: { ...S.item(false), display: "flex", margin: 0, padding: 12 }, onClick: () => resume(c, s) },
             h(Avatar, { avatars, character: c }),
-            h("span", { style: fill }, h("strong", null, c.name),
+            h("span", { style: fill }, h("strong", null, s.branch ? s.branch.name + " · " + c.name : c.name),
               h("span", { style: { ...metaText, display: "block" } }, sessionLabel(s)),
               h("span", { style: metaText }, new Date(s.updatedAt).toLocaleString("zh-CN"))), icon("arrow"));
-        }));
+      };
+      const renderHistory = () => h("div", { className: "nc-list" },
+        trials.length > 0 && h("strong", { className: "nc-line" }, icon("trial"), "剧情试演 · ", trials.length),
+        trials.map(historyItem),
+        h("div", { style: metaText }, recent.length ? "本书最近 20 段原对话，点击按原章节继续。" : "本书还没有对话。"),
+        recent.map(historyItem));
 
       const renderBook = () => h("div", null,
         h("div", { className: "nc-band", style: { padding: "14px 15px" } },
@@ -948,12 +1202,13 @@ window.__ModuleLoader__.load({
               works.map(w => h("option", { key: w.workId, value: w.workId }, w.title)))
             : h("div", { className: "nc-serif nc-ellipsis", title: activeWork.title }, activeWork.title),
             h("div", { style: { ...metaText, marginTop: 5 } }, `${maxChapter} 章 · ${Number(activeWork.wordCount || 0).toLocaleString("zh-CN")} 字`))),
-        segments([["cards", `人物 ${characters.length}`], ["candidates", "候选角色"], ["history", "最近对话"]], view, id => {
+        segments([["cards", `人物 ${characters.length}`], ["candidates", "候选角色"], ["history", "最近对话"], ["notes", "摘录本"]], view, id => {
           if (id === view) return;
           if (id === "candidates" && !fullList) loadCandidates(workId);
+          else if (id === "notes") run(() => loadNotes());
           else changeView(id);
         }, busy),
-        view === "candidates" ? renderCandidates() : view === "history" ? renderHistory() : renderCharacters());
+        view === "candidates" ? renderCandidates() : view === "history" ? renderHistory() : view === "notes" ? renderNotes() : renderCharacters());
 
       const renderChat = () => {
         const character = characters.find(c => c.characterId === chatCharacterId) ?? { characterId: chatCharacterId, name: chatTitle };
@@ -967,7 +1222,7 @@ window.__ModuleLoader__.load({
         const resetMode = ["forget", "dialogue"].includes(tray) ? tray : null;
         return h("div", { className: "nc-chat" },
           h("div", { className: "nc-line", style: { padding: "11px 10px", background: C.card, borderBottom: "1px solid " + C.line, gap: 6 } },
-            iconButton("back", "返回人物", leaveChat, busy),
+            iconButton("back", view === "notes" ? "返回摘录本" : view === "history" ? "返回最近对话" : "返回人物", () => leaveChat(), busy),
             h(Avatar, { avatars, character, size: 34 }),
             h("div", { style: fill },
               h("div", { className: "nc-ellipsis", style: { fontSize: 15, fontWeight: 650 } }, chatTitle),
@@ -976,6 +1231,13 @@ window.__ModuleLoader__.load({
               title: "调整记忆范围", "aria-expanded": tray === "chapter", onClick: () => toggleTray("chapter") },
               h("span", { className: "nc-wide" }, icon("book", 14)), isAuthor ? "作者模式" : `第 ${chatBoundary} 章`),
             iconButton("more", "对话管理", () => toggleTray("manage"), busy, { "aria-expanded": !!tray && tray !== "chapter" })),
+          branch && h("div", { className: "nc-ribbon" }, icon("trial", 15),
+            h("strong", { style: fill, title: branch.name, className: "nc-ellipsis" }, "试演 · ", branch.name),
+            !branch.detached && h("button", { type: "button", style: subtle, disabled: busy,
+              onClick: () => openLine(branch.anchorTurnId, "trial") }, "对照"),
+            h("button", { type: "button", style: subtle, disabled: busy,
+              title: branch.parentName || "原对话", onClick: () => resume(character, { sessionId: branch.parentSessionId }, branch.anchorTurnId) },
+              "返回来源", icon("back", 14))),
           tray ? h("div", { className: "nc-tray" },
             tray === "chapter" ? h("div", null,
               h("div", { className: "nc-tools" }, chapterField,
@@ -985,31 +1247,46 @@ window.__ModuleLoader__.load({
                 limit < maxChapter ? `原会话读者进度上限为第 ${limit} 章。` : "",
                 "调低后，旧消息仍在本页，新回复不再引用旧对话。重新进入时只显示调整后的内容。"))
             : resetMode ? h("div", { role: "alert" },
-              h("strong", null, resetMode === "forget" ? `让${chatTitle}忘记你？` : "清空这段对话？"),
+              h("strong", null, resetMode === "forget" ? branch ? "重置这条试演？" : `让${chatTitle}忘记你？` : "清空这段对话？"),
               h("div", { style: { ...metaText, margin: "6px 0 10px" } }, resetMode === "forget"
-                ? "清空当前对话，同时重置该角色所有会话的关系、记忆、心理状态、身份和场景。其他会话的历史文字仍保存在本机。此操作无法撤销。"
-                : "删除当前消息和摘要，保留角色卡和关系记忆。此操作无法撤销。"),
+                ? branch ? "清空这条试演并重置其关系、记忆、身份和场景。原对话与其他试演保留。"
+                  : "清空当前对话，同时重置该角色所有会话（含试演）的关系、记忆、心理状态、身份和场景。其他会话的历史文字仍保存在本机。"
+                : "删除当前消息和摘要，保留角色卡和关系记忆。", "摘录仍保留。此操作无法撤销。"),
               h("div", { style: S.row },
                 h("button", { type: "button", autoFocus: true, style: pill, disabled: busy, onClick: () => toggleTray("") }, "取消"),
                 h("button", { type: "button", style: { ...action, background: C.danger, color: C.card }, disabled: busy,
-                  onClick: () => doReset(resetMode) }, resetMode === "forget" ? "确认忘记我" : "确认清空")))
+                  onClick: () => doReset(resetMode) }, resetMode === "forget" ? branch ? "确认重置" : "确认忘记我" : "确认清空")))
             : h("div", { style: S.row },
+              corrections.length > 0 && h("div", { style: { width: "100%" } },
+                h("div", { style: S.sub }, `生效中的纠错 · ${corrections.length}/8　点击查看或撤回`),
+                corrections.map(c => h("button", { type: "button", key: c.turnId, disabled: busy, className: "nc-ellipsis",
+                  style: S.item(false), title: c.text, onClick: () => openLine(c.turnId, "trace") }, c.text))),
+              (localOnly || branch) && h("div", { style: { ...metaText, width: "100%", marginBottom: 4 } }, "本段关系与记忆独立保存，不写回角色档案。"),
               h("button", { type: "button", style: pill, disabled: busy, onClick: () => setTray("dialogue") }, "清空对话"),
-              h("button", { type: "button", style: { ...pill, color: C.danger }, disabled: busy, onClick: () => setTray("forget") }, "忘记我"),
+              h("button", { type: "button", style: { ...pill, color: C.danger }, disabled: busy, onClick: () => setTray("forget") }, branch ? "重置试演" : "忘记我"),
               h("button", { type: "button", style: subtle, onClick: () => toggleTray("") }, "关闭"))) : null,
           feedback,
           h("div", { ref: chatRef, className: "nc-history", role: "log", "aria-label": `与${chatTitle}的对话` },
-            partial && h("div", { style: { ...metaText, textAlign: "center" } }, "仅显示当前记忆范围内最近 60 条有效消息。"),
+            partial && !gapAfter && h("div", { style: { ...metaText, textAlign: "center" } }, "仅显示当前记忆范围内最近 60 条有效消息。"),
             !messages.length && !busy && h("div", { style: S.empty }, openingFailed ? "试着先跟对方打声招呼。" : "从这里开始聊吧。"),
-            messages.map((m, i) => h("div", { key: i, style: { display: "flex", gap: 8, margin: "0 0 14px",
-              justifyContent: m.role === "user" ? "flex-end" : "flex-start" } },
-              m.role !== "user" && h(Avatar, { avatars, character, size: 29 }),
-              h("div", { style: S.bubble(m.role === "user") }, renderRich(m.text)))),
+            messages.map((m, i) => h("div", { key: i, "data-picked": picked && picked === m.turnId ? "" : undefined },
+              gapAfter > 0 && i === gapAfter && h("div", { style: { ...S.sub, textAlign: "center" } }, "下方为最近 60 条消息，中间内容已省略"),
+              h("div", { style: { display: "flex", gap: 8, margin: "0 0 12px", justifyContent: m.role === "user" ? "flex-end" : "flex-start" } },
+                m.role === "user" ? h("div", { style: S.bubble(true) }, renderRich(m.text))
+                : h(React.Fragment, null,
+                  h(Avatar, { avatars, character, size: 29 }),
+                  h("div", { className: "nc-reply" },
+                    h("div", { className: "nc-speech", style: { ...S.bubble(false), maxWidth: "100%", width: "fit-content" } }, renderRich(m.text)),
+                    m.turnId && !m.retired && h("div", { className: "nc-actions" },
+                      [["trace", corrections.some(c => c.turnId === m.turnId) ? "已纠错" : "溯源"], ["note", m.saved ? "已摘录" : "摘录"], ["trial", "试演"]].map(([section, name]) =>
+                        h("button", { type: "button", key: section, disabled: busy, title: lineTitles[section],
+                          "data-marked": name.startsWith("已") ? "" : undefined,
+                          onClick: () => openLine(m.turnId, section) }, icon(section, 15), name)))))))),
             busy && !resetMode && !tray && h("div", { style: metaText, role: "status" },
-              operationId || messages.length ? "正在回复…" : "正在准备开场…")),
+              lineBusy ? "正在读取" + lineBusy + "…" : operationId || messages.length ? "正在回复…" : "正在准备开场…")),
           showEmoji ? h("div", { className: "nc-tray" }, renderEmoji()) : null,
           h("div", { className: "nc-compose" },
-            h("textarea", { rows: 2, ref: composeRef, value: inputText, placeholder: "说点什么……", "aria-label": "对话消息",
+            h("textarea", { rows: 2, ref: composeRef, value: inputText, readOnly: busy && !sending.current, placeholder: "说点什么……", "aria-label": "对话消息",
               onChange: e => setInputText(e.target.value),
               onKeyDown: e => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -1033,7 +1310,8 @@ window.__ModuleLoader__.load({
       return h("div", { className: "nc-panel", ref: rootRef, style: { ...S.root, ...themeVars },
         onKeyDown: e => {
           if (e.key !== "Escape" || e.nativeEvent.isComposing || busy) return;
-          if (showEmoji) setShowEmoji(false);
+          if (detail) closeLine();
+          else if (showEmoji) setShowEmoji(false);
           else if (tray) { setTray(""); setMemoryChapter(chatBoundary); composeRef.current?.focus(); }
           else if (settings) setSettings(false);
           else if (showImport) setShowImport(false);
@@ -1041,7 +1319,7 @@ window.__ModuleLoader__.load({
           e.stopPropagation();
         } },
         h("style", null, panelCss),
-        chatSessionId ? renderChat() : h("div", { className: "nc-main" },
+        chatSessionId ? detail ? renderDetail() : renderChat() : h("div", { className: "nc-main" },
           h("div", { className: "nc-line", style: { gap: 5, marginBottom: 14 } },
             h("span", { style: { display: "flex", color: C.accent, marginRight: 3 } }, icon("book", 21)),
             h("strong", { style: { fontSize: 17 } }, "书中人"),
@@ -1057,6 +1335,7 @@ window.__ModuleLoader__.load({
                 const result = unwrap(await remote.candidates(sessionId, { workId }));
                 setCandidates(result.candidates ?? []); setFullList(true);
               }
+              if (updated && view === "notes" && updated.works.some(w => w.workId === workId)) await loadNotes();
               if (updated) setNotice("已刷新。");
             }), busy),
             iconButton("more", "外观与工作区", () => setSettings(!settings), false, { "aria-expanded": settings })),

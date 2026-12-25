@@ -351,7 +351,7 @@ const tools = [
   {
     name: "character_reset",
     description:
-      "重置会话：dialogue 清当前对话与摘要，保留关系。forget 还清除该角色所有会话的关系、心理记忆、用户身份与场景。其他会话历史保留，不再用于推理。保留角色卡。",
+      "重置会话。dialogue 清当前对话与摘要，保留关系。在原对话执行 forget 会重置同角色所有会话（含试演）的关系、心理记忆、用户身份与场景，其他会话历史保留，不再用于推理。在试演执行 forget 仅重置该试演。保留角色卡与独立摘录。",
     parameters: {
       type: "object",
       properties: {
