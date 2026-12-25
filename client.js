@@ -33,6 +33,7 @@ window.__ModuleLoader__.load({
         invoke("candidates", [param("options", obj)]),
         invoke("createCard", [param("options", obj)]),
         invoke("start", [param("options", obj)]),
+        invoke("readConversation", [param("options", obj)]),
         invoke("opening", [param("options", obj)]),
         invoke("setBoundary", [param("options", obj)]),
         invoke("getAvatar", [param("options", obj)]),
@@ -52,7 +53,7 @@ window.__ModuleLoader__.load({
       ],
     };
 
-    const PANEL_VERSION = "0.3.6";
+    const PANEL_VERSION = "0.3.7";
     const THEMES = [
       { id: "paper", name: "素纸", v: { l0: "#f7f6f2", l1: "#ffffff", l2: "#f1efe9", ink: "#262b27", muted: "#6b716a", faint: "#8d928b", line: "#e5e4de", accent: "#3f6b55" } },
       { id: "celadon", name: "青瓷", v: { l0: "#edf3ee", l1: "#fbfdfb", l2: "#e0ebe3", ink: "#24352b", muted: "#5d7264", faint: "#8aa091", line: "#ccdcd1", accent: "#4f7a62" } },
@@ -99,31 +100,27 @@ window.__ModuleLoader__.load({
       faint: "var(--dsw-alias-label-tertiary,#8d928b)",
       line: "var(--dsw-alias-border-l1,#e5e4de)",
       accent: "var(--dsw-alias-brand-primary,#3f6b55)",
-      accentInk: "#ffffff",
+      accentInk: "var(--nc-on,#fff)",
       danger: "var(--dsw-alias-label-danger,#b7655c)",
       ok: "var(--dsw-alias-label-success,#4f8a6d)",
       warn: "var(--dsw-alias-label-warning,#c58a3d)",
       sans: '"Microsoft YaHei","PingFang SC",system-ui,sans-serif',
     };
     const S = {
-      root: { padding: "14px 14px 22px", background: C.bg, color: C.ink, fontFamily: C.sans, fontSize: 13, height: "100%", overflowY: "auto", boxSizing: "border-box" },
+      root: { padding: 0, width: "100%", minWidth: 0, overflowX: "hidden", background: C.bg, color: C.ink, fontFamily: C.sans, fontSize: 13, height: "100%", overflowY: "auto", boxSizing: "border-box" },
       head: { display: "flex", alignItems: "center", gap: 8, marginBottom: 4, position: "sticky", top: 0, zIndex: 2, background: C.bg, paddingBottom: 8 },
       title: { fontWeight: 700, fontSize: 16, letterSpacing: ".2px" },
-      sub: { color: C.muted, fontSize: 11.5, margin: "0 0 10px", lineHeight: 1.55 },
+      sub: { color: C.muted, fontSize: 12, margin: "0 0 10px", lineHeight: 1.55 },
       card: { background: C.card, border: `1px solid ${C.line}`, borderRadius: 12, padding: 12, marginBottom: 10 },
-      label: { color: C.muted, fontSize: 12, margin: "8px 0 4px" },
       input: { width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`, borderRadius: 8, padding: "7px 9px", fontSize: 12.5, fontFamily: C.sans, background: C.card, color: C.ink },
       area: { width: "100%", boxSizing: "border-box", border: `1px solid ${C.line}`, borderRadius: 8, padding: "7px 9px", fontSize: 12.5, fontFamily: C.sans, background: C.card, color: C.ink, minHeight: 110, resize: "vertical" },
       row: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" },
       primary: { border: 0, background: C.accent, color: C.accentInk, borderRadius: 8, padding: "7px 12px", fontSize: 12.5, cursor: "pointer", fontFamily: C.sans, minHeight: 30 },
       ghost: { border: `1px solid ${C.line}`, background: C.card, color: C.ink, borderRadius: 8, padding: "6px 10px", fontSize: 12, cursor: "pointer", fontFamily: C.sans, minHeight: 30 },
       item: (on) => ({ display: "block", width: "100%", textAlign: "left", border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.soft : C.card, borderRadius: 10, padding: "8px 10px", cursor: "pointer", fontFamily: C.sans, color: C.ink, marginBottom: 6 }),
-      chip: { display: "inline-block", fontSize: 11, padding: "2px 8px", borderRadius: 999, background: C.soft, color: C.muted, marginRight: 4 },
-      notice: { color: C.ok, fontSize: 12, margin: "2px 0 8px" },
       error: { background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: 10, color: C.danger, fontSize: 12, whiteSpace: "pre-wrap", marginBottom: 10 },
       empty: { color: C.muted, fontSize: 12.5, padding: "12px 2px", lineHeight: 1.65 },
-      bubble: (user) => ({ background: user ? C.accent : C.card, color: user ? C.accentInk : C.ink, border: user ? "0" : `1px solid ${C.line}`, borderRadius: 12, padding: "8px 10px", margin: "6px 0", whiteSpace: "pre-wrap", lineHeight: 1.65, fontSize: 12.5, alignSelf: user ? "flex-end" : "flex-start", maxWidth: "92%" }),
-      chat: { display: "flex", flexDirection: "column", minHeight: 220, maxHeight: 380, overflowY: "auto", padding: 4, background: C.soft, borderRadius: 10, border: `1px solid ${C.line}` },
+      bubble: (user) => ({ background: user ? C.accent : C.card, color: user ? C.accentInk : C.ink, border: user ? "0" : `1px solid ${C.line}`, borderRadius: 12, padding: "9px 13px", margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.65, fontSize: 14, maxWidth: "84%", overflowWrap: "anywhere" }),
     };
 
     const unwrap = (r) => {
@@ -140,8 +137,246 @@ window.__ModuleLoader__.load({
       }
       return btoa(binary);
     };
-    const shape = (value) => {
-      try { return JSON.stringify(value).slice(0, 180); } catch { return String(value); }
+
+    const ICONS = {
+      book: "M12 6C9 4 5 4 2 4.5v14C5 18 9 18 12 20c3-2 7-2 10-1.5v-14C19 4 15 4 12 6v14",
+      chat: "M7 19 3 21l1.3-4.6A9 9 0 0 1 3 11c0-4.5 4-8 9-8s9 3.5 9 8-4 8-9 8a10 10 0 0 1-5-1M9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 16c1-4 9-4 10 0",
+      refresh: "M20 10a8 8 0 1 0-1 7M20 4v6h-6",
+      plus: "M12 5v14M5 12h14",
+      back: "M20 12H4m7-7-7 7 7 7",
+      send: "m4 12 16-8-6 16-3-6-7-2ZM11 14l9-10",
+      more: "M5 12h.01M12 12h.01M19 12h.01",
+      face: "M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9 10h.1M15 10h.1M8.5 14a4 4 0 0 0 7 0",
+      history: "M3 4v6h6M3.5 10A9 9 0 1 1 5 18M12 7v5l3 2",
+      file: "M3 19v-5m0-3V5h7l2 2h9v12H3Zm6-6 3-3 3 3m-3-3v6",
+      close: "m6 6 12 12M6 18 18 6",
+      arrow: "M4 12h16m-7-7 7 7-7 7",
+      search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+    };
+    function icon(name, size = 16) {
+      return h("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+        strokeWidth: name === "more" ? 3.5 : 1.8, strokeLinecap: "round", strokeLinejoin: "round",
+        "aria-hidden": true, style: { flexShrink: 0 } }, h("path", { d: ICONS[name] }));
+    }
+
+    function Landscape() {
+      return h("svg", { viewBox: "0 0 200 100", preserveAspectRatio: "xMaxYMax meet", "aria-hidden": true, className: "nc-land" },
+        h("circle", { cx: 140, cy: 27, r: 17, fill: "var(--nc-sun)" }),
+        h("path", { fill: "currentColor", opacity: .15, d: "M0 75 39 51 54 55 96 21 109 31 114 29 155 61 200 24V82H0Z" }),
+        h("path", { fill: "currentColor", opacity: .36, d: "M26 75 93 45 117 60 133 54 155 52 186 27 200 31V74Z" }),
+        h("path", { fill: "currentColor", opacity: .72, d: "M115 78 152 68 178 47 188 48 200 36V78ZM30 63 61 68 85 76H0Z" }),
+        h("path", { fill: "none", stroke: "currentColor", strokeLinecap: "round", opacity: .6,
+          d: "M63 27q4-1 7 3 1-5 6-6m-26 9q4 0 6 3 2-4 6-4m78 51h44m-25 5h43M33 81h29m16 13h35" }),
+        h("path", { fill: "currentColor", d: "M73 85q18 2 35-2l-6 5H80ZM89 84l7-15v15Z" }));
+    }
+
+    const panelCss = `
+      .nc-panel {container-type:inline-size; overflow-wrap:anywhere; line-height:1.55; text-align:left; color-scheme:light}
+      .nc-panel * {box-sizing:border-box; min-width:0}
+      .nc-panel :where(button,input,textarea,select) {margin:0; font:inherit; color:inherit}
+      .nc-panel button,.nc-open {transition:background-color .14s,box-shadow .14s,filter .14s; touch-action:manipulation}
+      .nc-panel button {line-height:1.4; white-space:normal; max-width:100%}
+      .nc-panel button:enabled:hover,.nc-open:hover {box-shadow:inset 0 0 0 1.5px var(--nc-accent);filter:brightness(.96)}
+      .nc-panel button:enabled:active,.nc-open:active {filter:brightness(.89)}
+      .nc-panel button:disabled {opacity:.5;cursor:default!important}
+      .nc-panel :is(button,select,summary,input,textarea):focus-visible,.nc-open:focus-visible {outline:2px solid var(--nc-accent);outline-offset:2px}
+      .nc-panel input[type=checkbox] {accent-color:var(--nc-accent);width:16px;height:16px;flex:none}
+      .nc-panel summary {cursor:pointer;color:var(--nc-accent);padding:5px 0}
+      .nc-panel .nc-main {max-width:680px;margin:0 auto;padding:14px clamp(10px,4cqw,22px) 24px}
+      .nc-panel .nc-band {background:var(--nc-soft);position:relative;overflow:hidden;padding:18px 16px;border-radius:13px;margin-bottom:16px}
+      .nc-panel .nc-land {width:min(44%,185px);max-height:100%;position:absolute;bottom:0;right:0;color:var(--nc-accent);pointer-events:none}
+      .nc-panel .nc-serif {font:700 21px/1.45 "Songti SC","STSong","SimSun",serif;letter-spacing:1px}
+      .nc-panel .nc-ellipsis {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .nc-panel .nc-segments {display:flex;gap:3px;background:var(--nc-soft);padding:3px;border-radius:10px;margin:0 0 14px}
+      .nc-panel .nc-segments button {flex:1;background:transparent;border:0;cursor:pointer;padding:7px 2px;color:var(--nc-muted);border-radius:8px;min-height:34px}
+      .nc-panel .nc-segments [aria-pressed=true] {background:var(--nc-card);color:var(--nc-accent);font-weight:650;box-shadow:0 1px 4px #121e1812}
+      .nc-panel .nc-line {display:flex;gap:9px;align-items:center}
+      .nc-panel .nc-list {display:grid;gap:9px}
+      .nc-panel .nc-tools {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+      .nc-panel .nc-chat {display:flex;flex-direction:column;height:100%;min-height:260px;overflow:hidden}
+      .nc-panel .nc-tray {overflow:auto;max-height:45%;flex:none;padding:12px 14px;background:var(--nc-card);border-bottom:1px solid var(--nc-line)}
+      .nc-panel .nc-history {padding:14px;overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
+      .nc-panel .nc-compose {margin:6px 12px 12px;background:var(--nc-card);border:1px solid var(--nc-line);border-radius:14px;padding:10px;box-shadow:0 3px 12px #101c1508}
+      .nc-panel .nc-compose:focus-within {border-color:var(--nc-accent)}
+      .nc-panel .nc-compose textarea {display:block;width:100%;height:54px;border:0;background:transparent;outline:none;resize:none;line-height:1.6;padding:1px 3px;font-size:14px}
+      .nc-panel .nc-compose textarea:focus-visible {outline:none}
+      @container (max-width:375px) {
+        .nc-panel .nc-wide {display:none}
+        .nc-panel .nc-portrait {flex-wrap:wrap}
+        .nc-panel .nc-portrait .nc-tools {width:100%;justify-content:flex-end}
+        .nc-panel .nc-serif {font-size:18px}
+        .nc-panel .nc-land {width:35%}
+      }
+      @container (max-width:280px) {.nc-panel .nc-land,.nc-panel .nc-version {display:none}}
+    `;
+
+    const pill = { ...S.ghost, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 13, minHeight: 34 };
+    const action = { ...pill, ...S.primary, fontWeight: 600, fontSize: 13, minHeight: 34 };
+    const subtle = { ...pill, border: 0, background: "transparent", color: C.accent, padding: "5px 7px" };
+    const square = { ...subtle, width: 34, flex: "none", color: C.ink };
+    const fill = { flex: 1, minWidth: 0 };
+    const metaText = { color: C.muted, fontSize: 12, lineHeight: 1.6 };
+    const roleName = role => ({ protagonist: "主要人物", supporting: "配角", minor: "次要人物" })[role] || role || "书中人物";
+    const effectiveChapter = (b, max) => b?.mode === "author" ? max : Math.min(max,
+      Number(b?.readerThrough ?? b?.chapterIndex ?? max), Number(b?.characterAt ?? max));
+    const segments = (choices, active, choose, disabled = false) => h("div", { className: "nc-segments" },
+      choices.map(([id, name]) => h("button", { type: "button", key: id, disabled,
+        "aria-pressed": active === id, onClick: () => choose(id) }, name)));
+    const iconButton = (id, label, onClick, disabled = false, more = {}) =>
+      h("button", { type: "button", title: label, "aria-label": label, style: square, onClick, disabled, ...more }, icon(id, 18));
+
+    const Avatar = ({ character, avatars, size = 34 }) => {
+      const info = avatars[character.characterId];
+      const meta = info ? info.meta : character.avatar;
+      const style = AVATAR_STYLES.find((item) => item.id === meta?.style) ?? AVATAR_STYLES[(character.name?.codePointAt(0) || 0) % AVATAR_STYLES.length];
+      const box = { width: size, height: size, borderRadius: "50%", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: style.bg, color: style.fg, fontWeight: 700, fontSize: Math.max(12, size * 0.4) };
+      if (info?.dataUrl) return h("img", { src: info.dataUrl, alt: character.name, style: { ...box, objectFit: "cover" } });
+      return h("div", { style: box, title: "内置形象" }, String(character.name ?? "?").slice(0, 1));
+    };
+
+    const AvatarSheet = ({ character, avatars, activeWork, remote, sessionId, loadAvatar, onClose }) => {
+      const [tab, setTab] = React.useState("upload");
+      const [query, setQuery] = React.useState(`${character.name} 动画 形象`);
+      const [engine, setEngine] = React.useState("baidu");
+      const [results, setResults] = React.useState([]);
+      const [selected, setSelected] = React.useState(null);
+      const [officialQuery, setOfficialQuery] = React.useState(`${activeWork?.title ?? ""} ${character.name}`.trim());
+      const [works, setWorks] = React.useState([]);
+      const [chosenWork, setChosenWork] = React.useState(null);
+      const [official, setOfficial] = React.useState([]);
+      const [selectedOfficial, setSelectedOfficial] = React.useState(null);
+      const [busy, setBusy] = React.useState("");
+      const [error, setError] = React.useState("");
+      const [message, setMessage] = React.useState("");
+
+      const task = async (label, fn) => {
+        setBusy(label); setError(""); setMessage("");
+        try { return await fn(); } catch (err) { setError(String(err?.message ?? err)); return null; } finally { setBusy(""); }
+      };
+      const change = async () => {
+        await loadAvatar(character.characterId);
+      };
+      const searchWeb = () => task("搜索", async () => {
+        const value = unwrap(await remote.searchAvatarImages(sessionId, { query, engine }));
+        setResults(Array.isArray(value.images) ? value.images : []);
+        setSelected(null);
+        if (!value.ok) setError(value.error || "没有找到图片。");
+      });
+      const searchWorks = () => task("官方", async () => {
+        const value = unwrap(await remote.searchAvatarWorks(sessionId, { query: officialQuery }));
+        setWorks(Array.isArray(value.works) ? value.works : []);
+        setChosenWork(null); setOfficial([]); setSelectedOfficial(null);
+        if (!value.ok) setError("没有找到作品；可改关键词或切到网页搜图。");
+      });
+      const pickWork = (work) => task("角色", async () => {
+        const value = unwrap(await remote.avatarCharacters(sessionId, { source: work.source, sourceId: work.sourceId }));
+        const all = Array.isArray(value.characters) ? value.characters : [];
+        const key = (text) => String(text ?? "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+        const target = key(character.name);
+        const matched = all.filter((item) => {
+          const names = [item.name, item.nativeName, ...(item.aliases ?? [])].map(key).filter(Boolean);
+          return names.some((name) => name.includes(target) || target.includes(name));
+        });
+        setChosenWork(work);
+        setOfficial((matched.length ? matched : all).slice(0, 18));
+        setSelectedOfficial(null);
+      });
+
+      const useWeb = () => {
+        if (!selected) return;
+        return task("保存", async () => {
+          const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selected.imageUrl || selected.thumbUrl }));
+          unwrap(await remote.setAvatar(sessionId, {
+            characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
+            source: { kind: selected.source || "web-image", pageUrl: selected.pageUrl, imageUrl: selected.imageUrl, credit: selected.title || selected.source || "网页搜图", query },
+          }));
+          await change(); setMessage("已保存到本机；只作创作参考。");
+        });
+      };
+      const useOfficial = () => {
+        if (!selectedOfficial) return;
+        return task("保存", async () => {
+          const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selectedOfficial.imageUrl || selectedOfficial.thumbUrl }));
+          unwrap(await remote.setAvatar(sessionId, {
+            characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
+            source: { kind: selectedOfficial.source || chosenWork?.source || "official", pageUrl: selectedOfficial.pageUrl, imageUrl: selectedOfficial.imageUrl, credit: `${chosenWork?.title ?? ""} · ${selectedOfficial.name ?? ""}` },
+          }));
+          await change(); setMessage("已保存到本机；只作创作参考。");
+        });
+      };
+      const upload = (file) => {
+        if (!file) return;
+        return task("上传", async () => {
+          if (file.size > 2 * 1024 * 1024) throw new Error("图片上限 2 MB。");
+          const base64 = toBase64(new Uint8Array(await file.arrayBuffer()));
+          unwrap(await remote.setAvatar(sessionId, { characterId: character.characterId, dataBase64: base64, mime: file.type || "image/png", source: { kind: "upload", credit: "作者上传" } }));
+          await change(); setMessage("已保存到本机；只作创作参考。");
+        });
+      };
+      const remove = () => task("清除", async () => {
+        unwrap(await remote.removeAvatar(sessionId, { characterId: character.characterId }));
+        await change(); setMessage("已清除本地形象。");
+      });
+      const tabButton = (key, label) => h("button", {
+        key, type: "button", "aria-pressed": tab === key, disabled: !!busy, onClick: () => setTab(key),
+        style: { flex: 1, border: 0, borderRadius: 7, padding: "5px 0", cursor: "pointer", fontFamily: "inherit", fontSize: 11.5, fontWeight: tab === key ? 600 : 400, background: tab === key ? C.card : "transparent", color: tab === key ? C.ink : C.muted },
+      }, label);
+      const grid = (items, chosen, setChosen) => h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginTop: 8 } },
+        items.map((item, index) => h("button", {
+          key: `${item.imageUrl || item.sourceId}-${index}`, type: "button",
+          onClick: () => setChosen(item),
+          style: { border: `1px solid ${chosen === item ? C.accent : C.line}`, background: C.card, borderRadius: 7, padding: 3, cursor: "pointer", overflow: "hidden", textAlign: "left" },
+        },
+          h("img", { src: item.thumbUrl || item.imageUrl, alt: item.name || character.name, style: { width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 4, display: "block" } }),
+          h("div", { style: { color: C.muted, fontSize: 9, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.name || item.title || item.source || ""),
+        )));
+      return h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 9, marginTop: 8 } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
+          h(Avatar, { avatars, character, size: 48 }),
+          h("div", { style: { flex: 1, minWidth: 0 } },
+            h("div", { style: { fontWeight: 600 } }, `形象 · ${character.name}`),
+            h("div", { style: { color: C.faint, fontSize: 10 } }, "只作本地创作参考；确认后显示在人物卡")),
+          h("button", { type: "button", style: S.ghost, disabled: !!busy, onClick: onClose }, "关闭")),
+        h("div", { style: { color: C.muted, fontSize: 10.5, margin: "6px 0" } }, "内置形象"),
+        h("div", { style: S.row }, AVATAR_STYLES.map((style) => h("button", {
+          key: style.id, type: "button", title: style.name, disabled: !!busy,
+          style: { width: 27, height: 27, borderRadius: "50%", border: `1px solid ${C.line}`, background: style.bg, color: style.fg, cursor: "pointer", fontWeight: 700 },
+          onClick: () => task("内置", async () => { unwrap(await remote.setAvatar(sessionId, { characterId: character.characterId, builtinStyle: style.id })); await change(); setMessage("内置形象已更新。"); }),
+        }, style.name))),
+        h("div", { style: { display: "flex", gap: 2, background: C.line, borderRadius: 7, padding: 2, marginTop: 9 } },
+          tabButton("web", "网页搜图"), tabButton("official", "官方匹配"), tabButton("upload", "上传")),
+        tab !== "upload" ? h("div", { style: S.sub }, "搜索会将关键词发送给所选图片或作品服务。") : null,
+        tab === "web" ? h("div", null,
+          h("div", { style: { ...S.row, marginTop: 8 } },
+            h("input", { "aria-label": "搜图关键词", style: { ...S.input, flex: 1, minWidth: 0 }, value: query, onChange: (e) => setQuery(e.target.value) }),
+            h("select", { style: { ...S.input, width: 58 }, "aria-label": "图片搜索服务", value: engine, onChange: (e) => setEngine(e.target.value) }, h("option", { value: "baidu" }, "百度"), h("option", { value: "bing" }, "Bing")),
+            h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWeb }, busy === "搜索" ? "…" : "搜")),
+          results.length ? grid(results, selected, setSelected) : h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "点「搜」才开始请求；结果仅作参考。"),
+          h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selected || !!busy, onClick: useWeb }, "使用这张"),
+        ) : tab === "official" ? h("div", null,
+          h("div", { style: { ...S.row, marginTop: 8 } },
+            h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, "aria-label": "作品匹配关键词", value: officialQuery, onChange: (e) => setOfficialQuery(e.target.value) }),
+            h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWorks }, busy === "官方" ? "…" : "查")),
+          !works.length && !chosenWork ? h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "Bangumi / AniList / Kitsu 查作品；选中后按角色名匹配。") : null,
+          works.length && !chosenWork ? h("div", { style: { marginTop: 7 } }, works.slice(0, 6).map((work) => h("button", {
+            key: `${work.source}-${work.sourceId}`, type: "button", style: { ...S.item(false), width: "100%", marginBottom: 4 }, disabled: !!busy, onClick: () => pickWork(work),
+          }, h("div", { style: { fontWeight: 600 } }, work.title), h("div", { style: { color: C.faint, fontSize: 10 } }, `${work.source}${work.year ? ` · ${work.year}` : ""}`)))) : null,
+          chosenWork ? h("div", { style: { marginTop: 7 } },
+            h("div", { style: { ...S.row } }, h("span", { style: { color: C.muted, fontSize: 10.5, flex: 1 } }, `已选：${chosenWork.title}`), h("button", { type: "button", style: S.ghost, onClick: () => setChosenWork(null) }, "换")),
+            official.length ? grid(official, selectedOfficial, setSelectedOfficial) : h("div", { style: { color: C.faint, fontSize: 10.5 } }, "没有匹配到同名角色。"),
+            h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selectedOfficial || !!busy, onClick: useOfficial }, "使用这张"),
+          ) : null,
+        ) : h("div", { style: { marginTop: 8 } },
+          h("div", { style: { color: C.faint, fontSize: 10.5, marginBottom: 6 } }, "选一张你有权使用的图；居中裁切，只存本机。"),
+          h("label", { style: { ...S.ghost, display: "inline-flex", cursor: busy ? "default" : "pointer" } }, "选择本地图片",
+            h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", style: { display: "none" }, disabled: !!busy, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ""; upload(file); } })),
+        ),
+        h("div", { style: { ...S.row, marginTop: 7 } },
+          h("button", { type: "button", style: S.ghost, disabled: !!busy, onClick: () => { if (window.confirm("清除本机保存的角色形象？")) remove(); } }, "清除本地形象"),
+          h("span", { style: { color: C.faint, fontSize: 10 } }, "仅存本机；图片 ≤ 2 MB")),
+        message ? h("div", { style: { color: C.ok, fontSize: 10.5, marginTop: 6 } }, message) : null,
+        error ? h("div", { style: { color: C.danger, fontSize: 10.5, marginTop: 6 } }, error) : null,
+      );
     };
 
     function Panel({ sessionId, remote }) {
@@ -178,74 +413,91 @@ window.__ModuleLoader__.load({
         setInputText(""); setShowEmoji(false); setAvatarEditor(""); setOperationId("");
       }, []);
 
-      const load = React.useCallback(async (preferredWorkId) => {
-        if (!remote || !sessionId) { setPhase("error"); setError("面板服务还没挂载；请刷新或重装插件。"); return; }
+
+      const [view, setView] = React.useState("cards");
+      const [fileMode, setFileMode] = React.useState("file");
+      const [search, setSearch] = React.useState("");
+      const [fullList, setFullList] = React.useState(false);
+      const [newCard, setNewCard] = React.useState("");
+      const [tray, setTray] = React.useState("");
+      const [identity, setIdentity] = React.useState("");
+      const [scene, setScene] = React.useState("");
+      const [boundary, setBoundary] = React.useState(null);
+      const [partial, setPartial] = React.useState(false);
+      const [openingFailed, setOpeningFailed] = React.useState(false);
+      const [stopping, setStopping] = React.useState(false);
+      const [settings, setSettings] = React.useState(false);
+      const drafts = React.useRef(new Map());
+      const pendingTask = React.useRef(false);
+      const rootRef = React.useRef(null);
+      const composeRef = React.useRef(null);
+      const fileRef = React.useRef(null);
+      const loadSequence = React.useRef(0);
+
+      const load = React.useCallback(async preferredWorkId => {
+        if (!remote || !sessionId) {
+          setPhase("error");
+          setError(!remote ? "角色服务未挂载，请刷新 DSH 页面，确认插件已启用。" : "请先在 DSH 中选择一个工作区或会话。");
+          return;
+        }
+        const seq = ++loadSequence.current;
         try {
           const value = unwrap(await remote.status(sessionId));
+          if (seq !== loadSequence.current) return;
           setData(value);
-          setWorkId((current) => preferredWorkId || current || value.works?.[0]?.workId || "");
+          setWorkId(current => {
+            const desired = preferredWorkId || current;
+            return value.works?.some(w => w.workId === desired) ? desired : value.works?.[0]?.workId || "";
+          });
           setPhase("ready");
           setError("");
+          return value;
         } catch (e) {
-          setPhase("error");
+          if (seq !== loadSequence.current) return;
+          setPhase(current => current === "ready" ? current : "error");
           setError(e instanceof Error ? e.message : String(e));
         }
       }, [remote, sessionId]);
 
-      const mergeLocalWork = React.useCallback((r) => {
-        if (!r?.workId) return;
-        clearChat();
-        setShowImport(false);
-        setImportText(""); setImportPath(""); setImportTitle("");
-        setWorkId(r.workId);
-        setData((old) => {
-          const works = old?.works ?? [];
-          if (works.some((w) => w.workId === r.workId)) return old;
-          return {
-            ...(old ?? {}),
-            works: [
-              {
-                workId: r.workId,
-                title: r.title ?? "未命名作品",
-                chapterCount: r.chapterCount ?? 0,
-                wordCount: r.wordCount ?? 0,
-              },
-              ...works,
-            ],
-          };
-        });
-      }, [clearChat]);
-
       React.useEffect(() => { load(); }, [load]);
       React.useEffect(() => {
-        const work = data?.works?.find((w) => w.workId === workId);
-        if (work?.chapterCount) setMemoryChapter(work.chapterCount);
+        if (rootRef.current) rootRef.current.scrollTop = 0;
+      }, [view, workId, chatSessionId, showImport]);
+      React.useEffect(() => {
+        const work = data?.works?.find(w => w.workId === workId);
+        setMemoryChapter(work?.chapterCount || 1);
+        setIdentity(""); setScene(""); setDeepCard(false);
       }, [workId]);
       React.useEffect(() => {
         try { window.localStorage.setItem("dsh-novel-character.theme", themeId); } catch { /* ignore */ }
       }, [themeId]);
       React.useEffect(() => {
         let cancelled = false;
-        const cards = data?.characters ?? [];
-        if (!remote || !sessionId || !cards.length) return undefined;
-        Promise.all(cards.map(async (card) => {
+        const cards = (data?.characters ?? []).filter(c => c.workId === workId && c.avatar?.kind === "local");
+        if (!remote || !sessionId) return;
+        Promise.all(cards.map(async card => {
           try {
             const value = unwrap(await remote.getAvatar(sessionId, { characterId: card.characterId }));
             return [card.characterId, value];
           } catch {
             return [card.characterId, null];
           }
-        })).then((entries) => {
-          if (!cancelled) setAvatars(Object.fromEntries(entries.filter((entry) => entry[1])));
+        })).then(entries => {
+          if (!cancelled) setAvatars(Object.fromEntries(entries.filter(entry => entry[1])));
         });
         return () => { cancelled = true; };
-      }, [data?.characters, remote, sessionId]);
+      }, [data?.characters, workId, remote, sessionId]);
       React.useEffect(() => {
         const el = chatRef.current;
         if (el) el.scrollTop = el.scrollHeight;
-      }, [messages, busy]);
+      }, [messages, operationId]);
+      React.useEffect(() => {
+        if (chatSessionId) composeRef.current?.focus({ preventScroll: true });
+      }, [chatSessionId]);
 
       const run = async (fn, okText) => {
+        if (pendingTask.current) return;
+        pendingTask.current = true;
         setBusy(true); setError(""); setNotice("");
         try {
           const value = await fn();
@@ -253,74 +505,81 @@ window.__ModuleLoader__.load({
           return value;
         } catch (e) {
           setError(e instanceof Error ? e.message : String(e));
+          if (rootRef.current) rootRef.current.scrollTop = 0;
           return null;
-        } finally { setBusy(false); }
+        } finally {
+          pendingTask.current = false;
+          setBusy(false);
+        }
+      };
+
+      const changeView = next => {
+        setView(next); setSearch(""); setAvatarEditor(""); setNewCard("");
+        setNotice(""); setError(""); setSettings(false);
+      };
+
+      const pickWork = id => {
+        setWorkId(id); setCandidates([]); setFullList(false);
+        changeView("cards");
+      };
+
+      const loadCandidates = (id, next = "candidates") => run(async () => {
+        const result = unwrap(await remote.candidates(sessionId, { workId: id }));
+        setCandidates(result.candidates ?? []);
+        setFullList(true);
+        if (next !== view) changeView(next);
+      });
+
+      const finishImport = async r => {
+        if (!r?.workId) throw new Error("未收到作品信息，请刷新并检查插件版本。");
+        setImportText(""); setImportPath(""); setImportTitle(""); setShowImport(false);
+        setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
+        setFullList(false);
+        const updated = await load(r.workId);
+        // Publish the selection together with its chapter count, or the first
+        // render of a new book can silently reuse the previous book's limit.
+        if (updated) {
+          setMemoryChapter(r.chapterCount || 1);
+          changeView("candidates");
+        } else {
+          setError("作品已保存到本机，请刷新作品列表。");
+        }
       };
 
       const doImport = () => run(async () => {
-        if (!importText.trim()) throw new Error("先粘贴或选择一个 TXT/MD/EPUB/DOCX 文件。");
-        const r = unwrap(await remote.importText(sessionId, { title: importTitle.trim() || "未命名作品", text: importText }));
-        if (!r?.workId) throw new Error(`导入返回为空（${shape(r)}）：前端与 Host 版本可能不一致。请点「刷新」，或重装插件后再试。`);
-        setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
-        mergeLocalWork(r);
-        setImportText(""); setImportTitle("");
-        await load(r.workId);
-        return r;
-      }, "导入完成；勾一个候选角色，建卡后就能开聊。");
+        if (!importText.trim()) throw new Error("先粘贴小说正文。");
+        await finishImport(unwrap(await remote.importText(sessionId, {
+          title: importTitle.trim() || "未命名作品", text: importText,
+        })));
+      });
 
-      const doImportFile = async (file) => {
-        if (!file) return;
-        await run(async () => {
-          const limit = 50 * 1024 * 1024;
-          if (file.size > limit) throw new Error("文件太大。上限 50 MiB，超出 " + (file.size - limit) + " 字节。");
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          const dataBase64 = toBase64(bytes);
-          const r = unwrap(await remote.importFile(sessionId, {
-            title: importTitle.trim() || file.name.replace(/\.[^.]+$/, ""),
-            fileName: file.name,
-            dataBase64,
-          }));
-          if (!r?.workId) throw new Error(`文件导入返回为空（${shape(r)}）：请点「刷新」，或重装插件后再试；也可以先把 TXT 内容粘贴到正文框导入。`);
-          setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
-          mergeLocalWork(r);
-          setImportTitle("");
-          await load(r.workId);
-          return r;
-        }, "导入完成；勾一个候选角色，建卡后就能开聊。");
-      };
-
-      const loadCandidates = async (id) => {
-        const r = await run(async () => unwrap(await remote.candidates(sessionId, { workId: id })), "");
-        if (r) setCandidates(r.candidates ?? []);
-      };
-
-      const pickWork = (id) => {
-        setWorkId(id);
-        clearChat();
-        setShowImport(false);
-        setCandidates([]);
-        loadCandidates(id);
-      };
+      const doImportFile = file => run(async () => {
+        const limit = 50 * 1024 * 1024;
+        if (file.size > limit) throw new Error("文件太大。上限 50 MiB，超出 " + (file.size - limit) + " 字节。");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await finishImport(unwrap(await remote.importFile(sessionId, {
+          title: importTitle.trim() || file.name.replace(/\.[^.]+$/, ""),
+          fileName: file.name, dataBase64: toBase64(bytes),
+        })));
+      });
 
       const doImportPath = () => run(async () => {
         const filePath = importPath.trim();
-        if (!filePath) throw new Error("先填本机文件路径，例如 D:\\books\\book.epub。");
-        const r = unwrap(await remote.importPath(sessionId, {
+        if (!filePath) throw new Error("请填写本机文件路径。");
+        await finishImport(unwrap(await remote.importPath(sessionId, {
           title: importTitle.trim() || filePath.split(/[\\/]/).pop().replace(/\.[^.]+$/, ""),
           path: filePath,
-        }));
-        if (!r?.workId) throw new Error(`路径导入返回为空（${shape(r)}）：请点「刷新」，或重装插件后再试。`);
-        setCandidates(Array.isArray(r.candidates) ? r.candidates : []);
-        mergeLocalWork(r);
-        setImportPath("");
-        await load(r.workId);
-        return r;
-      }, "导入完成；勾一个候选角色，建卡后就能开聊。");
+        })));
+      });
 
       const doCreateCard = (name) => run(async () => {
         const r = unwrap(await remote.createCard(sessionId, { workId, name, deep: deepCard }));
         if (!r?.characterId) throw new Error("没有收到角色卡，请刷新后确认。");
-        await load(workId);
+        if (!await load(workId)) {
+          setError("角色卡已保存，请刷新查看，不用再次建卡。");
+          return;
+        }
+        changeView("cards"); setNewCard(r.characterId);
         if (deepCard && r.degraded !== false) {
           setNotice(`角色卡「${name}」已保存为草稿。深度生成未完成（${r.reason || "模型未返回有效结果"}）。`);
         } else if (deepCard && r.warning) {
@@ -333,38 +592,74 @@ window.__ModuleLoader__.load({
 
       const selectedChapter = () => {
         const chapter = Number(memoryChapter);
-        if (!Number.isSafeInteger(chapter) || chapter < 1 || chapter > maxChapter) {
-          throw new Error(`请输入 1 到 ${maxChapter} 之间的整数章号。`);
+        if (!Number.isSafeInteger(chapter) || chapter < 1 || chapter > limit) {
+          throw new Error(`请输入 1 到 ${limit} 之间的整数章号。`);
         }
         return chapter;
       };
 
-      const doStart = (character) => run(async () => {
+
+      const enterChat = (character, session, history = []) => {
+        const b = session.boundary;
+        const chapter = effectiveChapter(b, maxChapter);
+        setChatSessionId(session.sessionId); setChatCharacterId(character.characterId);
+        setChatTitle(character.name); setChatBoundary(chapter); setBoundary(b);
+        setMemoryChapter(chapter); setMessages(history);
+        setInputText(drafts.current.get(session.sessionId) || "");
+        setShowEmoji(false); setTray(""); setAvatarEditor(""); setSettings(false);
+        setPartial(!!session.omitted); setOpeningFailed(false);
+      };
+
+      const doStart = character => run(async () => {
         const chapter = selectedChapter();
-        const work = data?.works?.find((item) => item.workId === workId);
-        const maxImported = Math.max(1, Number(work?.chapterCount) || chapter);
         const started = unwrap(await remote.start(sessionId, {
-          workId,
-          characterId: character.characterId,
-          boundary: { mode: "reader", readerThrough: maxImported, characterAt: chapter },
+          workId, characterId: character.characterId,
+          boundary: { mode: "reader", readerThrough: maxChapter, characterAt: chapter },
+          ...(identity.trim() ? { userPersona: { mode: "in-world", identity: identity.trim() } } : {}),
+          ...(scene.trim() ? { scene: { premise: scene.trim() } } : {}),
         }));
-        const chatSession = started.session;
-        setChatSessionId(chatSession.sessionId);
-        setChatTitle(character.name);
-        setChatCharacterId(character.characterId);
-        setChatBoundary(Number(chatSession.boundary?.characterAt ?? chapter));
-        setMessages([]);
-        const opened = unwrap(await remote.opening(sessionId, { chatSessionId: chatSession.sessionId }));
-        setMessages([{ role: "assistant", text: opened.text, scene: opened.scene }]);
-        return started;
-      }, "");
+        if (!started?.session?.sessionId) throw new Error("未收到对话信息，请刷新后重试。");
+        enterChat(character, started.session);
+        setIdentity(""); setScene("");
+        try {
+          const opened = unwrap(await remote.opening(sessionId, { chatSessionId: started.session.sessionId }));
+          setMessages([{ role: "assistant", text: opened.text }]);
+        } catch (e) {
+          setOpeningFailed(true);
+          throw new Error("开场未完成，可以直接发消息或返回后继续对话。" + (e.message || e));
+        }
+      });
+
+      const resume = (character, session) => run(async () => {
+        const chapter = effectiveChapter(session.boundary, maxChapter);
+        const limit = selectedChapter();
+        if ((chapter > limit || session.boundary?.mode === "author") &&
+          !window.confirm(`这段对话使用${session.boundary?.mode === "author" ? "作者模式（全文）" : "第 " + chapter + " 章"}，可能含后续信息。按原范围继续吗？`)) return;
+        const result = unwrap(await remote.readConversation(sessionId, {
+          workId, characterId: character.characterId, chatSessionId: session.sessionId,
+        }));
+        if (result.sessionId !== session.sessionId ||
+          effectiveChapter(result.boundary, maxChapter) !== chapter ||
+          result.boundary?.mode !== session.boundary?.mode) {
+          throw new Error("会话范围已变化，请刷新后重新选择。");
+        }
+        enterChat(character, result, result.messages);
+      });
+
+      const leaveChat = () => run(async () => {
+        if (inputText) drafts.current.set(chatSessionId, inputText);
+        else drafts.current.delete(chatSessionId);
+        setMemoryChapter(chatBoundary);
+        clearChat(); setTray(""); changeView("cards");
+        await load(workId);
+      });
 
       const doApplyBoundary = () => run(async () => {
         if (!chatSessionId) return null;
         const chapter = selectedChapter();
         const updated = unwrap(await remote.setBoundary(sessionId, { chatSessionId, chapterIndex: chapter }));
         const actual = Number(updated.boundary?.characterAt ?? chapter);
-        setChatBoundary(actual);
+        setChatBoundary(actual); setBoundary(updated.boundary); setTray("");
         setMemoryChapter(actual);
         setNotice(`从下一条消息起，角色记忆到第 ${actual} 章。历史消息仍保留，可能含后续章节信息。`);
         return updated;
@@ -379,12 +674,13 @@ window.__ModuleLoader__.load({
         if (busy || sending.current || !inputText.trim() || !chatSessionId) return;
         sending.current = true;
         try { await run(sendMessage); }
-        finally { sending.current = false; }
+        finally { sending.current = false; composeRef.current?.focus({ preventScroll: true }); }
       };
 
       const sendMessage = async () => {
         const message = inputText.trim();
-        setInputText("");
+        setInputText(""); setShowEmoji(false);
+        drafts.current.delete(chatSessionId);
         const pending = { role: "user", text: message };
         setMessages((list) => [...list, pending]);
         let started;
@@ -402,11 +698,14 @@ window.__ModuleLoader__.load({
               setMessages((list) => [...list, { role: "assistant", text: result.reply, intention: result.intention }]);
               return result;
             }
-            if (polled.status === "error") throw new Error(polled.error || "生成失败。");
+            if (polled.status === "error") {
+              terminal = true;
+              throw new Error(polled.error || "生成失败。");
+            }
             if (polled.status === "cancelled") {
               terminal = true;
               setMessages(list => list.filter(item => item !== pending));
-              setInputText(current => current || message);
+              setInputText(current => current ? message + "\n" + current : message);
               setNotice("已停止生成，本次消息未保存。");
               return null;
             }
@@ -415,27 +714,35 @@ window.__ModuleLoader__.load({
           throw new Error("等待回复超时；已停止这次生成。");
         } catch (error) {
           setMessages(list => list.filter(item => item !== pending));
-          setInputText(current => current || message);
+          setInputText(current => current ? message + "\n" + current : message);
           throw error;
         } finally {
-          if (!terminal && started?.operationId) remote.chatCancel(sessionId, { chatSessionId, operationId: started.operationId }).catch(() => undefined);
-          setOperationId("");
+          setOperationId(""); setStopping(false);
+          if (!terminal && started?.operationId) {
+            // Losing the transport must not hide the original failure or leave Stop active.
+            Promise.resolve().then(() => remote.chatCancel(sessionId, {
+              chatSessionId, operationId: started.operationId,
+            })).catch(() => undefined);
+          }
         }
       };
 
       const doStop = async () => {
-        if (!operationId) return;
+        if (!operationId || stopping) return;
+        setStopping(true);
         try {
           const stopped = unwrap(await remote.chatCancel(sessionId, { chatSessionId, operationId }));
           if (stopped?.status === "pending") setNotice("回复已进入保存阶段，将保留本次对话并停止反思。");
         } catch {
+          setStopping(false);
           setError("未能确认停止，请等待回复状态更新。");
         }
       };
 
       const doReset = (mode) => run(async () => {
         unwrap(await remote.reset(sessionId, { chatSessionId, mode }));
-        setMessages([]);
+        setMessages([]); setTray(""); setPartial(false); setOpeningFailed(false);
+        drafts.current.delete(chatSessionId);
         setInputText("");
         return true;
       }, mode === "forget" ? "已清除该角色的关系与记忆。其他会话保留历史文字，不再用于对话。" : "已清空对话，角色卡保留。");
@@ -444,7 +751,16 @@ window.__ModuleLoader__.load({
       const activeWork = works.find((w) => w.workId === workId);
       const maxChapter = Math.max(1, Number(activeWork?.chapterCount) || 1);
       const theme = THEMES.find((item) => item.id === themeId) ?? THEMES[0];
+      const dark = theme.id === "night";
+      const accent = dark ? theme.v.accent : "color-mix(in srgb, " + theme.v.accent + " 86%, black)";
       const themeVars = {
+        colorScheme: dark ? "dark" : "light",
+        "--nc-on": dark ? theme.v.l0 : "#fff",
+        "--nc-sun": dark ? "#d3ac76" : "#df995e",
+        "--nc-card": theme.v.l1, "--nc-soft": theme.v.l2, "--nc-line": theme.v.line,
+        "--nc-accent": accent, "--nc-muted": theme.v.muted,
+        "--dsw-alias-label-danger": dark ? "#ffaba0" : "#ab3a30",
+        "--dsw-alias-label-success": accent,
         "--dsw-alias-bg-l0": theme.v.l0,
         "--dsw-alias-bg-l1": theme.v.l1,
         "--dsw-alias-bg-l2": theme.v.l2,
@@ -452,171 +768,13 @@ window.__ModuleLoader__.load({
         "--dsw-alias-label-secondary": theme.v.muted,
         "--dsw-alias-label-tertiary": theme.v.faint,
         "--dsw-alias-border-l1": theme.v.line,
-        "--dsw-alias-brand-primary": theme.v.accent,
+        "--dsw-alias-brand-primary": accent,
       };
       const characters = (data?.characters ?? []).filter((c) => !workId || c.workId === workId);
 
       if (phase === "loading") return h("div", { style: S.root }, h("div", { style: S.empty }, "正在打开角色面板…"));
-      if (phase === "error") return h("div", { style: S.root }, h("div", { style: S.head }, h("div", { style: S.title }, "角色")), h("div", { style: S.error }, error));
-
-      const Avatar = ({ character, size = 34 }) => {
-        const info = avatars[character.characterId];
-        const meta = info ? info.meta : character.avatar;
-        const style = AVATAR_STYLES.find((item) => item.id === meta?.style) ?? AVATAR_STYLES[0];
-        const box = { width: size, height: size, borderRadius: "50%", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: style.bg, color: style.fg, fontWeight: 700, fontSize: Math.max(12, size * 0.4) };
-        if (info?.dataUrl) return h("img", { src: info.dataUrl, alt: character.name, style: { ...box, objectFit: "cover" } });
-        return h("div", { style: box, title: "内置形象" }, String(character.name ?? "?").slice(0, 1));
-      };
-
-      const AvatarSheet = ({ character, onClose }) => {
-        const [tab, setTab] = React.useState("web");
-        const [query, setQuery] = React.useState(`${character.name} 动画 形象`);
-        const [engine, setEngine] = React.useState("baidu");
-        const [results, setResults] = React.useState([]);
-        const [selected, setSelected] = React.useState(null);
-        const [officialQuery, setOfficialQuery] = React.useState(`${activeWork?.title ?? ""} ${character.name}`.trim());
-        const [works, setWorks] = React.useState([]);
-        const [chosenWork, setChosenWork] = React.useState(null);
-        const [official, setOfficial] = React.useState([]);
-        const [selectedOfficial, setSelectedOfficial] = React.useState(null);
-        const [busy, setBusy] = React.useState("");
-        const [error, setError] = React.useState("");
-        const [message, setMessage] = React.useState("");
-
-        const task = async (label, fn) => {
-          setBusy(label); setError(""); setMessage("");
-          try { return await fn(); } catch (err) { setError(String(err?.message ?? err)); return null; } finally { setBusy(""); }
-        };
-        const change = async () => {
-          await loadAvatar(character.characterId).catch(() => {});
-        };
-        const searchWeb = () => task("搜索", async () => {
-          const value = unwrap(await remote.searchAvatarImages(sessionId, { query, engine }));
-          setResults(Array.isArray(value.images) ? value.images : []);
-          setSelected(null);
-          if (!value.ok) setError(value.error || "没有找到图片。");
-        });
-        const searchWorks = () => task("官方", async () => {
-          const value = unwrap(await remote.searchAvatarWorks(sessionId, { query: officialQuery }));
-          setWorks(Array.isArray(value.works) ? value.works : []);
-          setChosenWork(null); setOfficial([]); setSelectedOfficial(null);
-          if (!value.ok) setError("没有找到作品；可改关键词或切到网页搜图。");
-        });
-        const pickWork = (work) => task("角色", async () => {
-          const value = unwrap(await remote.avatarCharacters(sessionId, { source: work.source, sourceId: work.sourceId }));
-          const all = Array.isArray(value.characters) ? value.characters : [];
-          const key = (text) => String(text ?? "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
-          const target = key(character.name);
-          const matched = all.filter((item) => {
-            const names = [item.name, item.nativeName, ...(item.aliases ?? [])].map(key).filter(Boolean);
-            return names.some((name) => name.includes(target) || target.includes(name));
-          });
-          setChosenWork(work);
-          setOfficial((matched.length ? matched : all).slice(0, 18));
-          setSelectedOfficial(null);
-        });
-        const save = (dataBase64, mime, source) => task("保存", async () => {
-          await remote.setAvatar(sessionId, { characterId: character.characterId, dataBase64, mime, source });
-          await change();
-          setMessage("已保存到本机；只作创作参考。");
-          return true;
-        });
-        const useWeb = () => {
-          if (!selected) return;
-          return task("保存", async () => {
-            const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selected.imageUrl || selected.thumbUrl }));
-            await remote.setAvatar(sessionId, {
-              characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
-              source: { kind: selected.source || "web-image", pageUrl: selected.pageUrl, imageUrl: selected.imageUrl, credit: selected.title || selected.source || "网页搜图", query },
-            });
-            await change(); setMessage("已保存到本机；只作创作参考。");
-          });
-        };
-        const useOfficial = () => {
-          if (!selectedOfficial) return;
-          return task("保存", async () => {
-            const fetched = unwrap(await remote.fetchAvatarImage(sessionId, { url: selectedOfficial.imageUrl || selectedOfficial.thumbUrl }));
-            await remote.setAvatar(sessionId, {
-              characterId: character.characterId, dataBase64: fetched.dataBase64, mime: fetched.mime,
-              source: { kind: selectedOfficial.source || chosenWork?.source || "official", pageUrl: selectedOfficial.pageUrl, imageUrl: selectedOfficial.imageUrl, credit: `${chosenWork?.title ?? ""} · ${selectedOfficial.name ?? ""}` },
-            });
-            await change(); setMessage("已保存到本机；只作创作参考。");
-          });
-        };
-        const upload = (file) => {
-          if (!file) return;
-          return task("上传", async () => {
-            if (file.size > 2 * 1024 * 1024) throw new Error("图片上限 2 MB。");
-            const base64 = toBase64(new Uint8Array(await file.arrayBuffer()));
-            await remote.setAvatar(sessionId, { characterId: character.characterId, dataBase64: base64, mime: file.type || "image/png", source: { kind: "upload", credit: "作者上传" } });
-            await change(); setMessage("已保存到本机；只作创作参考。");
-          });
-        };
-        const remove = () => task("清除", async () => {
-          await remote.removeAvatar(sessionId, { characterId: character.characterId });
-          await change(); setMessage("已清除本地形象。");
-        });
-        const tabButton = (key, label) => h("button", {
-          key, type: "button", onClick: () => setTab(key),
-          style: { flex: 1, border: 0, borderRadius: 7, padding: "5px 0", cursor: "pointer", fontFamily: "inherit", fontSize: 11.5, fontWeight: tab === key ? 600 : 400, background: tab === key ? C.card : "transparent", color: tab === key ? C.ink : C.muted },
-        }, label);
-        const grid = (items, chosen, setChosen) => h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginTop: 8 } },
-          items.map((item, index) => h("button", {
-            key: `${item.imageUrl || item.sourceId}-${index}`, type: "button",
-            onClick: () => setChosen(item),
-            style: { border: `1px solid ${chosen === item ? C.accent : C.line}`, background: C.card, borderRadius: 7, padding: 3, cursor: "pointer", overflow: "hidden", textAlign: "left" },
-          },
-            h("img", { src: item.thumbUrl || item.imageUrl, alt: item.name || character.name, style: { width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 4, display: "block" } }),
-            h("div", { style: { color: C.muted, fontSize: 9, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.name || item.title || item.source || ""),
-          )));
-        return h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 9, marginTop: 8 } },
-          h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
-            h(Avatar, { character, size: 48 }),
-            h("div", { style: { flex: 1, minWidth: 0 } },
-              h("div", { style: { fontWeight: 600 } }, `形象 · ${character.name}`),
-              h("div", { style: { color: C.faint, fontSize: 10 } }, "只作本地创作参考；确认后显示在人物卡")),
-            h("button", { type: "button", style: S.ghost, onClick: onClose }, "关闭")),
-          h("div", { style: { color: C.muted, fontSize: 10.5, margin: "6px 0" } }, "内置形象"),
-          h("div", { style: S.row }, AVATAR_STYLES.map((style) => h("button", {
-            key: style.id, type: "button", title: style.name, disabled: !!busy,
-            style: { width: 27, height: 27, borderRadius: "50%", border: `1px solid ${C.line}`, background: style.bg, color: style.fg, cursor: "pointer", fontWeight: 700 },
-            onClick: () => task("内置", async () => { await remote.setAvatar(sessionId, { characterId: character.characterId, builtinStyle: style.id }); await change(); setMessage("内置形象已更新。"); }),
-          }, style.name))),
-          h("div", { style: { display: "flex", gap: 2, background: C.line, borderRadius: 7, padding: 2, marginTop: 9 } },
-            tabButton("web", "网页搜图"), tabButton("official", "官方匹配"), tabButton("upload", "上传")),
-          tab !== "upload" ? h("div", { style: S.sub }, "搜索会将关键词发送给所选图片或作品服务。") : null,
-          tab === "web" ? h("div", null,
-            h("div", { style: { ...S.row, marginTop: 8 } },
-              h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, value: query, onChange: (e) => setQuery(e.target.value) }),
-              h("select", { style: { ...S.input, width: 58 }, value: engine, onChange: (e) => setEngine(e.target.value) }, h("option", { value: "baidu" }, "百度"), h("option", { value: "bing" }, "Bing")),
-              h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWeb }, busy === "搜索" ? "…" : "搜")),
-            results.length ? grid(results, selected, setSelected) : h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "点「搜」才开始请求；结果仅作参考。"),
-            h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selected || !!busy, onClick: useWeb }, "使用这张"),
-          ) : tab === "official" ? h("div", null,
-            h("div", { style: { ...S.row, marginTop: 8 } },
-              h("input", { style: { ...S.input, flex: 1, minWidth: 0 }, value: officialQuery, onChange: (e) => setOfficialQuery(e.target.value) }),
-              h("button", { type: "button", style: S.primary, disabled: !!busy, onClick: searchWorks }, busy === "官方" ? "…" : "查")),
-            !works.length && !chosenWork ? h("div", { style: { color: C.faint, fontSize: 10.5, marginTop: 8 } }, "Bangumi / AniList / Kitsu 查作品；选中后按角色名匹配。") : null,
-            works.length && !chosenWork ? h("div", { style: { marginTop: 7 } }, works.slice(0, 6).map((work) => h("button", {
-              key: `${work.source}-${work.sourceId}`, type: "button", style: { ...S.item(false), width: "100%", marginBottom: 4 }, onClick: () => pickWork(work),
-            }, h("div", { style: { fontWeight: 600 } }, work.title), h("div", { style: { color: C.faint, fontSize: 10 } }, `${work.source}${work.year ? ` · ${work.year}` : ""}`)))) : null,
-            chosenWork ? h("div", { style: { marginTop: 7 } },
-              h("div", { style: { ...S.row } }, h("span", { style: { color: C.muted, fontSize: 10.5, flex: 1 } }, `已选：${chosenWork.title}`), h("button", { type: "button", style: S.ghost, onClick: () => setChosenWork(null) }, "换")),
-              official.length ? grid(official, selectedOfficial, setSelectedOfficial) : h("div", { style: { color: C.faint, fontSize: 10.5 } }, "没有匹配到同名角色。"),
-              h("button", { type: "button", style: { ...S.primary, width: "100%", marginTop: 8 }, disabled: !selectedOfficial || !!busy, onClick: useOfficial }, "使用这张"),
-            ) : null,
-          ) : h("div", { style: { marginTop: 8 } },
-            h("div", { style: { color: C.faint, fontSize: 10.5, marginBottom: 6 } }, "选一张你有权使用的图；居中裁切，只存本机。"),
-            h("label", { style: { ...S.ghost, display: "inline-flex", cursor: busy ? "default" : "pointer" } }, "选择本地图片",
-              h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", style: { display: "none" }, disabled: !!busy, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ""; upload(file); } })),
-          ),
-          h("div", { style: { ...S.row, marginTop: 7 } },
-            h("button", { type: "button", style: S.ghost, disabled: !!busy, onClick: remove }, "清除本地形象"),
-            h("span", { style: { color: C.faint, fontSize: 10 } }, "仅存本机；图片 ≤ 2 MB")),
-          message ? h("div", { style: { color: C.ok, fontSize: 10.5, marginTop: 6 } }, message) : null,
-          error ? h("div", { style: { color: C.danger, fontSize: 10.5, marginTop: 6 } }, error) : null,
-        );
-      };
+      if (phase === "error") return h("div", { style: S.root }, h("div", { style: S.head }, h("div", { style: S.title }, "角色")), h("div", { role: "alert", style: S.error }, error),
+        remote && sessionId ? h("button", { type: "button", style: action, disabled: busy, onClick: () => run(() => load()) }, "重试") : null);
 
       const renderRich = (text) => String(text ?? "").split(/(\[sticker:[a-z0-9_-]+\])/g).map((part, index) => {
         const match = /^\[sticker:([a-z0-9_-]+)\]$/.exec(part);
@@ -626,139 +784,10 @@ window.__ModuleLoader__.load({
         return h("span", {
           key: index,
           style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 7px", borderRadius: 8, background: sticker.bg, verticalAlign: "middle", margin: "1px 0" },
-        }, h("span", { style: { fontSize: 19, lineHeight: 1 } }, sticker.glyph), h("span", { style: { fontSize: 10.5, color: C.muted } }, sticker.name));
+        }, h("span", { style: { fontSize: 19, lineHeight: 1 } }, sticker.glyph), h("span", { style: { fontSize: 10.5, color: "#26352b" } }, sticker.name));
       });
 
-      return h("div", { style: { ...S.root, ...themeVars } },
-        h("div", { style: S.head },
-          h("div", { style: S.title }, "书中人",
-            h("span", { style: { color: C.faint, fontSize: 10.5, fontWeight: 400, marginLeft: 6 } }, `v${PANEL_VERSION}`)),
-          h("select", {
-            value: themeId, title: "底色",
-            style: { ...S.input, width: 74, padding: "4px 5px", marginLeft: "auto", fontSize: 11 },
-            onChange: (e) => setThemeId(e.target.value),
-          }, THEMES.map((item) => h("option", { key: item.id, value: item.id }, item.name))),
-          h("button", { type: "button", style: S.ghost, onClick: () => load(workId), disabled: busy, title: "刷新" }, "刷新"),
-        ),
-        h("div", { style: S.sub }, "导入和草稿建卡在本机完成。深度建卡与聊天会把原文片段、角色资料或对话记忆发送给当前模型。"),
-        data?.dataRoot ? h("div", { style: { color: C.faint, fontSize: 10.5, margin: "-4px 0 8px", wordBreak: "break-all" } }, `工作区：${data.dataRoot}`) : null,
-        error ? h("div", { style: S.error }, error) : null,
-        notice ? h("div", { style: S.notice }, notice) : null,
-
-        (!works.length || showImport) ? h("div", { style: S.card },
-          h("div", { style: { fontWeight: 600, marginBottom: 4 } }, works.length ? "导入新作品" : "第一次见面"),
-          h("div", { style: S.label }, "作品名"),
-          h("input", { style: S.input, value: importTitle, placeholder: "例如：山月记", onChange: (e) => setImportTitle(e.target.value) }),
-          h("div", { style: S.label }, "正文（TXT/MD；也可以选文件）"),
-          h("textarea", { style: S.area, value: importText, placeholder: "把小说/你的原创稿粘贴在这里……", onChange: (e) => setImportText(e.target.value) }),
-          h("div", { style: { ...S.row, marginTop: 8 } },
-            h("input", {
-              type: "file", disabled: busy, accept: ".txt,.md,.markdown,.epub,.docx,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document", style: { fontSize: 12 },
-              onChange: async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                e.target.value = "";
-                await doImportFile(file);
-              },
-            }),
-            h("button", { type: "button", style: S.primary, disabled: busy, onClick: doImport }, busy ? "导入中…" : "导入作品"),
-          ),
-          h("div", { style: S.label }, "或本机文件路径（TXT/MD/EPUB/DOCX；大文件推荐这个）"),
-          h("div", { style: S.row },
-            h("input", {
-              style: { ...S.input, flex: 1 }, value: importPath, placeholder: "D:\\books\\book.epub",
-              onChange: (e) => setImportPath(e.target.value),
-            }),
-            h("button", { type: "button", style: S.primary, disabled: busy, onClick: doImportPath }, busy ? "…" : "从路径导入"),
-          ),
-        ) : null,
-
-        works.length ? h("div", { style: S.card },
-          h("div", { style: S.label }, "作品"),
-          h("div", { style: S.row },
-            works.map((w) => h("button", {
-              key: w.workId, type: "button", disabled: busy, style: S.item(workId === w.workId), onClick: () => pickWork(w.workId),
-            }, h("div", { style: { fontWeight: 600 } }, w.title),
-              h("div", { style: { color: C.muted, fontSize: 11.5, marginTop: 2 } }, `${w.chapterCount} 章 · ${w.wordCount} 字`))),
-          ),
-          h("div", { style: { ...S.row, marginTop: 6 } },
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => loadCandidates(workId) }, "候选角色"),
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => {
-              setShowImport(!showImport); setImportText(""); setImportTitle(""); setImportPath("");
-              setNotice(""); setError("");
-            } }, showImport ? "取消导入" : "导入另一本"),
-          ),
-        ) : null,
-
-        candidates.length ? h("div", { style: S.card },
-          h("div", { style: { fontWeight: 600, marginBottom: 4 } }, "候选角色"),
-          h("div", { style: S.sub }, "先建卡；卡里的字段可以之后补。点名字建卡。"),
-          h("label", { style: { display: "flex", alignItems: "center", gap: 6, color: C.muted, fontSize: 11.5, margin: "0 0 8px" } },
-            h("input", { type: "checkbox", checked: deepCard, onChange: (e) => setDeepCard(e.target.checked) }),
-            "深度建卡（LLM 抽字段并校验原文引文，较慢）",
-          ),
-          candidates.slice(0, 24).map((c) => h("button", {
-            key: c.name, type: "button", style: S.item(false), disabled: busy, onClick: () => doCreateCard(c.name),
-          }, h("div", { style: { fontWeight: 600 } }, c.name,
-            h("span", { style: { ...S.chip, marginLeft: 6 } }, `${c.count} 次`)),
-            h("div", { style: { color: C.muted, fontSize: 11.5, marginTop: 2 } }, `首次出场：第 ${c.firstChapterIndex} 章`))),
-        ) : null,
-
-        h("div", { style: S.card },
-          h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 4 } },
-            h("div", { style: { fontWeight: 600 } }, "人物"),
-            h("span", { style: { color: C.muted, fontSize: 11.5 } }, `${characters.length} 张卡`),
-            h("button", { type: "button", style: { ...S.ghost, marginLeft: "auto" }, disabled: busy || !workId, onClick: () => loadCandidates(workId) }, "候选角色"),
-          ),
-          h("div", { style: { ...S.row, margin: "4px 0 8px" } },
-            h("span", { style: { color: C.muted, fontSize: 11.5 } }, "角色记忆到第"),
-            h("input", {
-              type: "number", min: 1, max: maxChapter, value: memoryChapter,
-              style: { ...S.input, width: 66, padding: "5px 7px" },
-              onChange: (e) => setMemoryChapter(e.target.value),
-            }),
-            h("span", { style: { color: C.muted, fontSize: 11.5 } }, `章 / 共 ${maxChapter} 章`),
-            chatSessionId ? h("button", { type: "button", style: S.ghost, disabled: busy, onClick: doApplyBoundary }, "应用") : null,
-          ),
-          chatSessionId ? h("div", { style: { color: C.faint, fontSize: 10.5, marginBottom: 6 } }, `当前生效：第 ${chatBoundary} 章；调整从下一条消息开始。`) : null,
-          !characters.length ? h("div", { style: S.empty }, "还没有角色卡。先导入作品，点「候选角色」，再点一个名字建卡。") : null,
-          characters.map((c) => h("div", { key: c.characterId, style: { borderTop: `1px solid ${C.line}`, padding: "8px 0" } },
-            h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
-              h(Avatar, { character: c, size: 38 }),
-              h("div", { style: { flex: 1 } },
-                h("div", { style: { fontWeight: 600 } }, c.name),
-                h("div", { style: { color: C.muted, fontSize: 11.5 } }, `${c.role}${c.aliases?.length ? ` · ${c.aliases.join("、")}` : ""}`)),
-              h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => setAvatarEditor((current) => current === c.characterId ? "" : c.characterId) }, "形象"),
-              h("button", { type: "button", style: S.primary, disabled: busy, onClick: () => doStart(c) }, "开始对话"),
-            ),
-            avatarEditor === c.characterId ? h(AvatarSheet, { character: c, onClose: () => setAvatarEditor("") }) : null,
-          )),
-        ),
-
-        chatSessionId ? h("div", { style: S.card },
-          h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } },
-            h(Avatar, { character: characters.find((c) => c.characterId === chatCharacterId) ?? { characterId: chatCharacterId, name: chatTitle }, size: 28 }),
-            h("div", { style: { fontWeight: 600, flex: 1 } }, `与 ${chatTitle} 的对话`),
-            operationId ? h("button", { type: "button", style: S.ghost, onClick: doStop }, "停止") : null,
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => doReset("dialogue") }, "清空对话"),
-            h("button", { type: "button", style: S.ghost, disabled: busy, onClick: () => {
-              if (window.confirm("清空当前对话，并重置该角色所有会话的关系、记忆、身份和场景？其他会话的历史文字保留。")) doReset("forget");
-            } }, "忘记我"),
-          ),
-          h("div", { ref: chatRef, style: S.chat },
-            messages.length ? messages.map((m, i) => h("div", { key: i, style: S.bubble(m.role === "user") }, renderRich(m.text))) : h("div", { style: S.empty }, "他还没开口。"),
-            busy ? h("div", { style: { ...S.bubble(false), color: C.muted } }, "……") : null,
-          ),
-          h("div", { style: { ...S.row, marginTop: 8 } },
-            h("button", { type: "button", style: { ...S.ghost, padding: "5px 8px" }, title: "颜文字/表情", onClick: () => setShowEmoji((value) => !value) }, "☺"),
-            h("input", {
-              style: { ...S.input, flex: 1 }, value: inputText, placeholder: "说点什么……",
-              onChange: (e) => setInputText(e.target.value),
-              onKeyDown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); doSend(); } },
-            }),
-            h("button", { type: "button", style: S.primary, disabled: busy || !inputText.trim(), onClick: doSend }, busy ? "…" : "说"),
-          ),
-          showEmoji ? h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 8, marginTop: 6 } },
+      const renderEmoji = () => h("div", { style: { background: C.soft, border: `1px solid ${C.line}`, borderRadius: 9, padding: 8, marginTop: 6 } },
             h("div", { style: { color: C.muted, fontSize: 11, marginBottom: 5 } }, "表情"),
             h("div", { style: { display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 } },
               EMOJI.map((emoji) => h("button", { key: emoji, type: "button", style: { border: 0, background: "transparent", fontSize: 17, cursor: "pointer", padding: 2 }, onClick: () => setInputText((value) => value + emoji) }, emoji))),
@@ -769,29 +798,303 @@ window.__ModuleLoader__.load({
             h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5 } },
               STICKERS.map((sticker) => h("button", {
                 key: sticker.id, type: "button", title: sticker.name,
-                style: { display: "inline-flex", alignItems: "center", gap: 3, border: `1px solid ${C.line}`, background: sticker.bg, borderRadius: 8, padding: "3px 6px", cursor: "pointer", color: C.ink, fontSize: 10.5 },
+                style: { display: "inline-flex", alignItems: "center", gap: 3, border: `1px solid ${C.line}`, background: sticker.bg, borderRadius: 8, padding: "3px 6px", cursor: "pointer", color: "#26352b", fontSize: 10.5 },
                 onClick: () => setInputText((value) => `${value}[sticker:${sticker.id}]`),
               }, h("span", { style: { fontSize: 17 } }, sticker.glyph), sticker.name))),
-          ) : null,
-          h("div", { style: { color: C.faint, fontSize: 11, marginTop: 6 } }, "虚构角色互动。记忆保存在本机，相关片段会随对话发送给当前模型。"),
-        ) : null,
-
       );
+
+      const recent = (data?.sessions ?? []).filter(s => s.workId === workId && characters.some(c => c.characterId === s.characterId));
+      const limit = chatSessionId ? Math.min(maxChapter, boundary?.readerThrough || maxChapter) : maxChapter;
+      const filterName = c => [c.name, ...(c.aliases || [])].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+      const chapterField = h("label", { style: S.row },
+        h("span", { style: metaText }, "角色记忆到第"),
+        h("input", { type: "number", min: 1, max: limit, value: memoryChapter, disabled: busy,
+          "aria-label": "角色记忆章号", style: { ...S.input, width: 72, padding: "5px 7px" },
+          onChange: e => { setMemoryChapter(e.target.value); setError(""); } }),
+        h("span", { style: metaText }, `章 / 共 ${maxChapter} 章`));
+
+      const feedback = (error || notice) && h("div", {
+        role: error ? "alert" : "status",
+        style: { ...S.row, flexWrap: "nowrap", background: C.soft, borderRadius: 9, padding: "4px 6px 4px 10px",
+          margin: chatSessionId ? "6px 12px" : "0 0 10px", maxHeight: "24%", overflowY: "auto", flexShrink: 0,
+          color: error ? C.danger : C.ink, fontSize: 12.5 } },
+        h("span", { style: fill }, error || notice),
+        iconButton("close", "关闭提示", () => { setError(""); setNotice(""); }));
+
+      const renderImport = () => h("div", null,
+        h("div", { className: "nc-band" }, h(Landscape),
+          h("div", { className: "nc-serif" }, works.length ? "导入新作品" : "想和谁聊聊？"),
+          h("div", { style: { ...metaText, marginTop: 6, maxWidth: "62%" } }, "导入小说，选一位书中人。")),
+        segments([["file", "选择文件"], ["paste", "粘贴正文"], ["path", "本机路径"]], fileMode, setFileMode, busy),
+        h("label", { style: { ...metaText, display: "block", marginBottom: 12 } }, "作品名（选填）",
+          h("input", { style: { ...S.input, marginTop: 5 }, value: importTitle, disabled: busy,
+            placeholder: "例如：山月记", onChange: e => setImportTitle(e.target.value) })),
+        fileMode === "file" ? h("div", { style: { ...S.card, padding: "24px 12px", textAlign: "center", borderStyle: "dashed" } },
+          h("input", { ref: fileRef, type: "file", hidden: true, disabled: busy,
+            accept: ".txt,.md,.markdown,.epub,.docx", onChange: e => {
+              const file = e.target.files?.[0]; e.target.value = "";
+              if (file) doImportFile(file);
+            } }),
+          h("button", { type: "button", style: { ...action, minHeight: 40, paddingInline: 18 }, disabled: busy,
+            onClick: () => fileRef.current?.click() }, icon("file", 18), busy ? "正在导入…" : "选择并导入文件"),
+          h("div", { style: { ...metaText, marginTop: 10 } }, "TXT · MD · EPUB · DOCX　≤ 50 MiB"))
+        : fileMode === "paste" ? h("div", null,
+          h("textarea", { style: { ...S.area, minHeight: 170 }, value: importText, disabled: busy, "aria-label": "小说正文",
+            placeholder: "把小说/你的原创稿粘贴在这里……", onChange: e => setImportText(e.target.value) }),
+          h("button", { type: "button", style: { ...action, width: "100%", margin: "8px 0" },
+            disabled: busy || !importText.trim(), onClick: doImport }, busy ? "正在导入…" : "导入作品", icon("arrow")))
+        : h("div", null,
+          h("input", { style: S.input, value: importPath, disabled: busy, "aria-label": "本机文件路径",
+            placeholder: "D:\\books\\book.epub", onChange: e => setImportPath(e.target.value) }),
+          h("button", { type: "button", style: { ...action, width: "100%", margin: "8px 0" },
+            disabled: busy || !importPath.trim(), onClick: doImportPath }, busy ? "正在导入…" : "从路径导入")),
+        h("div", { style: metaText }, "导入与草稿建卡在本机完成，不改动正文。深度建卡和对话会将相关内容发给当前模型。"));
+
+      const renderSearch = placeholder => h("div", { className: "nc-line", style: { ...S.input, marginBottom: 10 } },
+        icon("search"), h("input", { style: { ...fill, border: 0, background: "transparent", padding: 2 },
+          type: "search", "aria-label": placeholder, value: search, placeholder, onChange: e => setSearch(e.target.value) }));
+
+      const renderCandidates = () => {
+        const list = candidates.filter(filterName);
+        return h("div", null,
+          h("label", { className: "nc-line", style: { marginBottom: 5 } },
+            h("input", { type: "checkbox", checked: deepCard, disabled: busy, onChange: e => setDeepCard(e.target.checked) }),
+            h("strong", null, "深度建卡"), h("span", { style: metaText }, deepCard ? "将调用模型" : "当前为本机草稿")),
+          h("div", { style: { ...metaText, marginBottom: 12 } }, "勾选后，当前模型会收到原文片段，提取身份、性格与人物关系。"),
+          candidates.length > 4 ? renderSearch("查找候选角色") : null,
+          !fullList && candidates.length >= 12 ? h("button", { type: "button", style: subtle, disabled: busy,
+            onClick: () => loadCandidates(workId) }, "查看全部候选（最多 60 位）") : null,
+          !list.length ? h("div", { style: S.empty }, candidates.length ? "没有匹配的名字。" : "没有识别到候选角色。可以试试包含姓名和对白的章节。") : null,
+          h("div", { className: "nc-list" }, list.map(c => {
+            const exists = characters.some(item => item.name === c.name);
+            return h("button", { type: "button", className: "nc-line", key: c.name, disabled: busy,
+              style: { ...S.item(false), display: "flex", margin: 0, padding: "11px 12px" },
+              onClick: () => {
+                if (!exists || window.confirm(`「${c.name}」已有角色卡。另建一张独立卡吗？新卡不会继承原卡的对话或记忆。`)) doCreateCard(c.name);
+              } },
+              h("span", { style: fill }, h("strong", { style: { display: "block", fontSize: 14 } }, c.name),
+                h("span", { style: metaText }, `出现 ${c.count} 次 · 第 ${c.firstChapterIndex} 章初登场`)),
+              h("span", { style: { color: C.accent, fontSize: 13 } }, exists ? "另建卡" : "建卡"), icon("plus"));
+          })));
+      };
+
+      const renderCharacters = () => {
+        if (!characters.length) return h("div", { style: { ...S.card, padding: "25px 14px", textAlign: "center" } },
+          h("div", { style: { marginBottom: 12 } }, "从书中选一位人物，建立第一张角色卡。"),
+          h("button", { type: "button", style: action, disabled: busy, onClick: () => loadCandidates(workId) }, "选择候选角色", icon("arrow")));
+        const list = characters.filter(filterName);
+        const created = list.find(c => c.characterId === newCard);
+        if (created) list.splice(0, 0, ...list.splice(list.indexOf(created), 1));
+        return h("div", null,
+          h("div", { style: { marginBottom: 12 } },
+            chapterField,
+            h("details", { style: { marginTop: 4 } },
+              h("summary", null, "新对话的身份与场景", identity || scene ? " · 已设置" : "（选填）"),
+              h("input", { style: { ...S.input, margin: "5px 0" }, disabled: busy, value: identity, maxLength: 500,
+                "aria-label": "我的书中身份", placeholder: "我是谁？例如，来取药的旧友", onChange: e => setIdentity(e.target.value) }),
+              h("textarea", { style: { ...S.area, minHeight: 62 }, disabled: busy, value: scene, maxLength: 500,
+                "aria-label": "开场场景", placeholder: "雨夜，药铺快打烊了，我带来一封旧信。", onChange: e => setScene(e.target.value) }),
+              h("div", { style: metaText }, "只用于下一段新对话，留空时以访客身份进入默认场景。")),
+            h("div", { style: metaText }, "开场与聊天会将原文片段、角色资料、设定及相关记忆发送给当前模型。")),
+          characters.length > 4 ? renderSearch("查找角色或别名") : null,
+          !list.length ? h("div", { style: S.empty }, "没有匹配的角色。") : null,
+          h("div", { className: "nc-list" }, list.map(c => {
+            const previous = recent.find(s => s.characterId === c.characterId);
+            const duplicate = characters.filter(item => item.name === c.name).length > 1;
+            return h("div", { key: c.characterId, style: { ...S.card, margin: 0,
+              borderColor: c === created ? C.accent : C.line } },
+              h("div", { className: "nc-line nc-portrait" },
+                h(Avatar, { avatars, character: c, size: 42 }),
+                h("div", { style: fill }, h("strong", { style: { fontSize: 15 } }, c.name),
+                  h("div", { style: metaText }, roleName(c.role), c.aliases?.length ? " · " + c.aliases.join("、") : "",
+                    duplicate ? " · " + c.characterId.slice(-5) : "")),
+                h("div", { className: "nc-tools" },
+                  h("button", { type: "button", style: subtle, disabled: busy, "aria-expanded": avatarEditor === c.characterId,
+                    onClick: () => setAvatarEditor(current => current === c.characterId ? "" : c.characterId) }, "形象"),
+                  h("button", { type: "button", style: previous ? pill : action, disabled: busy, onClick: () => doStart(c) },
+                    previous ? "新对话" : "开始对话", !previous && icon("arrow")))),
+              previous && h("div", { className: "nc-line", style: { borderTop: "1px solid " + C.line, marginTop: 10, paddingTop: 9 } },
+                h("span", { style: { ...metaText, ...fill } }, sessionLabel(previous)),
+                h("button", { type: "button", style: action, disabled: busy, onClick: () => resume(c, previous) }, "继续对话", icon("arrow"))),
+              avatarEditor === c.characterId ? h(AvatarSheet, { character: c, avatars, activeWork, remote, sessionId,
+                loadAvatar, onClose: () => setAvatarEditor("") }) : null);
+          })));
+      };
+
+      const sessionLabel = s => [
+        drafts.current.has(s.sessionId) ? "草稿" : null,
+        s.boundary?.mode === "author" ? "作者模式" : `第 ${effectiveChapter(s.boundary, maxChapter)} 章`,
+        `${s.turnCount} 条消息`,
+      ].filter(Boolean).join(" · ");
+
+      const renderHistory = () => h("div", { className: "nc-list" },
+        h("div", { style: metaText }, recent.length ? "本书最近 20 段对话，点击按原章节继续。" : "本书还没有对话。"),
+        recent.map(s => {
+          const c = characters.find(item => item.characterId === s.characterId);
+          return h("button", { type: "button", key: s.sessionId, disabled: busy, className: "nc-line",
+            style: { ...S.item(false), display: "flex", margin: 0, padding: 12 }, onClick: () => resume(c, s) },
+            h(Avatar, { avatars, character: c }),
+            h("span", { style: fill }, h("strong", null, c.name),
+              h("span", { style: { ...metaText, display: "block" } }, sessionLabel(s)),
+              h("span", { style: metaText }, new Date(s.updatedAt).toLocaleString("zh-CN"))), icon("arrow"));
+        }));
+
+      const renderBook = () => h("div", null,
+        h("div", { className: "nc-band", style: { padding: "14px 15px" } },
+          h(Landscape),
+          h("div", { style: { position: "relative", maxWidth: "76%" } },
+            works.length > 1 ? h("select", { value: workId, "aria-label": "切换作品", disabled: busy,
+              style: { ...S.input, fontWeight: 650, fontSize: 15, padding: "5px 8px" }, onChange: e => pickWork(e.target.value) },
+              works.map(w => h("option", { key: w.workId, value: w.workId }, w.title)))
+            : h("div", { className: "nc-serif nc-ellipsis", title: activeWork.title }, activeWork.title),
+            h("div", { style: { ...metaText, marginTop: 5 } }, `${maxChapter} 章 · ${Number(activeWork.wordCount || 0).toLocaleString("zh-CN")} 字`))),
+        segments([["cards", `人物 ${characters.length}`], ["candidates", "候选角色"], ["history", "最近对话"]], view, id => {
+          if (id === view) return;
+          if (id === "candidates" && !fullList) loadCandidates(workId);
+          else changeView(id);
+        }, busy),
+        view === "candidates" ? renderCandidates() : view === "history" ? renderHistory() : renderCharacters());
+
+      const renderChat = () => {
+        const character = characters.find(c => c.characterId === chatCharacterId) ?? { characterId: chatCharacterId, name: chatTitle };
+        const toggleTray = name => {
+          setMemoryChapter(chatBoundary);
+          setShowEmoji(false);
+          setTray(tray === name ? "" : name);
+          if (!name || tray === name) composeRef.current?.focus();
+        };
+        const isAuthor = boundary?.mode === "author";
+        const resetMode = ["forget", "dialogue"].includes(tray) ? tray : null;
+        return h("div", { className: "nc-chat" },
+          h("div", { className: "nc-line", style: { padding: "11px 10px", background: C.card, borderBottom: "1px solid " + C.line, gap: 6 } },
+            iconButton("back", "返回人物", leaveChat, busy),
+            h(Avatar, { avatars, character, size: 34 }),
+            h("div", { style: fill },
+              h("div", { className: "nc-ellipsis", style: { fontSize: 15, fontWeight: 650 } }, chatTitle),
+              h("div", { className: "nc-ellipsis", style: metaText, title: activeWork?.title }, activeWork?.title)),
+            h("button", { type: "button", disabled: busy || isAuthor, style: { ...subtle, flex: "none", background: C.soft },
+              title: "调整记忆范围", "aria-expanded": tray === "chapter", onClick: () => toggleTray("chapter") },
+              h("span", { className: "nc-wide" }, icon("book", 14)), isAuthor ? "作者模式" : `第 ${chatBoundary} 章`),
+            iconButton("more", "对话管理", () => toggleTray("manage"), busy, { "aria-expanded": !!tray && tray !== "chapter" })),
+          tray ? h("div", { className: "nc-tray" },
+            tray === "chapter" ? h("div", null,
+              h("div", { className: "nc-tools" }, chapterField,
+                h("button", { type: "button", style: action, disabled: busy, onClick: doApplyBoundary }, "应用"),
+                h("button", { type: "button", style: subtle, disabled: busy, onClick: () => toggleTray("") }, "取消")),
+              h("div", { style: { ...metaText, marginTop: 7 } },
+                limit < maxChapter ? `原会话读者进度上限为第 ${limit} 章。` : "",
+                "调低后，旧消息仍在本页，新回复不再引用旧对话。重新进入时只显示调整后的内容。"))
+            : resetMode ? h("div", { role: "alert" },
+              h("strong", null, resetMode === "forget" ? `让${chatTitle}忘记你？` : "清空这段对话？"),
+              h("div", { style: { ...metaText, margin: "6px 0 10px" } }, resetMode === "forget"
+                ? "清空当前对话，同时重置该角色所有会话的关系、记忆、心理状态、身份和场景。其他会话的历史文字仍保存在本机。此操作无法撤销。"
+                : "删除当前消息和摘要，保留角色卡和关系记忆。此操作无法撤销。"),
+              h("div", { style: S.row },
+                h("button", { type: "button", autoFocus: true, style: pill, disabled: busy, onClick: () => toggleTray("") }, "取消"),
+                h("button", { type: "button", style: { ...action, background: C.danger, color: C.card }, disabled: busy,
+                  onClick: () => doReset(resetMode) }, resetMode === "forget" ? "确认忘记我" : "确认清空")))
+            : h("div", { style: S.row },
+              h("button", { type: "button", style: pill, disabled: busy, onClick: () => setTray("dialogue") }, "清空对话"),
+              h("button", { type: "button", style: { ...pill, color: C.danger }, disabled: busy, onClick: () => setTray("forget") }, "忘记我"),
+              h("button", { type: "button", style: subtle, onClick: () => toggleTray("") }, "关闭"))) : null,
+          feedback,
+          h("div", { ref: chatRef, className: "nc-history", role: "log", "aria-label": `与${chatTitle}的对话` },
+            partial && h("div", { style: { ...metaText, textAlign: "center" } }, "仅显示当前记忆范围内最近 60 条有效消息。"),
+            !messages.length && !busy && h("div", { style: S.empty }, openingFailed ? "试着先跟对方打声招呼。" : "从这里开始聊吧。"),
+            messages.map((m, i) => h("div", { key: i, style: { display: "flex", gap: 8, margin: "0 0 14px",
+              justifyContent: m.role === "user" ? "flex-end" : "flex-start" } },
+              m.role !== "user" && h(Avatar, { avatars, character, size: 29 }),
+              h("div", { style: S.bubble(m.role === "user") }, renderRich(m.text)))),
+            busy && !resetMode && !tray && h("div", { style: metaText, role: "status" },
+              operationId || messages.length ? "正在回复…" : "正在准备开场…")),
+          showEmoji ? h("div", { className: "nc-tray" }, renderEmoji()) : null,
+          h("div", { className: "nc-compose" },
+            h("textarea", { rows: 2, ref: composeRef, value: inputText, placeholder: "说点什么……", "aria-label": "对话消息",
+              onChange: e => setInputText(e.target.value),
+              onKeyDown: e => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                  e.preventDefault(); e.stopPropagation();
+                  if (!e.repeat && !tray) doSend();
+                }
+              } }),
+            h("div", { className: "nc-line", style: { marginTop: 6 } },
+              iconButton("face", "颜文字与表情", () => { setShowEmoji(!showEmoji); composeRef.current?.focus(); },
+                !!tray, { "aria-expanded": showEmoji }),
+              h("span", { style: { ...metaText, ...fill } }, inputText.length > 5400 ? `${inputText.length} / 6000` :
+                h("span", { className: "nc-wide" }, "Shift + Enter 换行")),
+              operationId ? h("button", { type: "button", style: pill, disabled: stopping, onClick: doStop }, stopping ? "停止中…" : "停止")
+              : h("button", { type: "button", style: action, disabled: busy || !!tray || !inputText.trim(),
+                onClick: doSend }, "发送", icon("send")))),
+          h("div", { style: { ...metaText, fontSize: 11, textAlign: "center", margin: "-4px 8px 9px" } },
+            "虚构角色 · 记忆存于本机，相关内容发送给当前模型"));
+      };
+
+      const importing = !works.length || showImport;
+      return h("div", { className: "nc-panel", ref: rootRef, style: { ...S.root, ...themeVars },
+        onKeyDown: e => {
+          if (e.key !== "Escape" || e.nativeEvent.isComposing || busy) return;
+          if (showEmoji) setShowEmoji(false);
+          else if (tray) { setTray(""); setMemoryChapter(chatBoundary); composeRef.current?.focus(); }
+          else if (settings) setSettings(false);
+          else if (showImport) setShowImport(false);
+          else return;
+          e.stopPropagation();
+        } },
+        h("style", null, panelCss),
+        chatSessionId ? renderChat() : h("div", { className: "nc-main" },
+          h("div", { className: "nc-line", style: { gap: 5, marginBottom: 14 } },
+            h("span", { style: { display: "flex", color: C.accent, marginRight: 3 } }, icon("book", 21)),
+            h("strong", { style: { fontSize: 17 } }, "书中人"),
+            h("span", { className: "nc-version", style: { color: C.muted, fontSize: 11 } }, `v${PANEL_VERSION}`),
+            h("span", { style: fill }),
+            works.length > 0 && (showImport
+              ? h("button", { type: "button", style: subtle, disabled: busy, onClick: () => { setShowImport(false); setError(""); } }, "取消导入")
+              : h("button", { type: "button", style: subtle, disabled: busy, title: "导入另一本", "aria-label": "导入另一本",
+                onClick: () => { setShowImport(true); setSettings(false); setError(""); setNotice(""); } }, icon("plus"), h("span", { className: "nc-wide" }, "导入"))),
+            iconButton("refresh", "刷新", () => run(async () => {
+              const updated = await load(workId);
+              if (updated && view === "candidates" && updated.works.some(w => w.workId === workId)) {
+                const result = unwrap(await remote.candidates(sessionId, { workId }));
+                setCandidates(result.candidates ?? []); setFullList(true);
+              }
+              if (updated) setNotice("已刷新。");
+            }), busy),
+            iconButton("more", "外观与工作区", () => setSettings(!settings), false, { "aria-expanded": settings })),
+          settings && h("div", { style: S.card },
+            h("div", { className: "nc-line" }, h("strong", { style: fill }, "底色"),
+              h("select", { value: themeId, title: "底色", "aria-label": "底色", style: { ...S.input, width: 100 },
+                onChange: e => setThemeId(e.target.value) }, THEMES.map(t => h("option", { key: t.id, value: t.id }, t.name)))),
+            data?.dataRoot && h("div", { style: { ...metaText, marginTop: 8 } }, "工作区：" + data.dataRoot)),
+          feedback,
+          busy && !importing && h("div", { role: "status", style: S.sub }, "正在处理，请稍候…"),
+          importing ? renderImport() : activeWork && renderBook()));
     }
 
     const TAB_ID = "dsh-novel-character";
     const TAB_KIND = "novel-character";
 
     function OpenButton({ open }) {
+      const [failed, setFailed] = React.useState(false);
+      const activate = async () => {
+        try { await open(); setFailed(false); }
+        catch { setFailed(true); }
+      };
       return h("button", {
-        type: "button", onClick: open, title: "打开角色面板",
+        type: "button", className: "nc-open", onClick: activate,
+        onFocus: e => { if (e.currentTarget.matches(":focus-visible")) e.currentTarget.style.outline = "2px solid " + C.accent; },
+        onBlur: e => { e.currentTarget.style.outline = ""; },
+        title: failed ? "打开失败，请重试或从右侧栏选择角色" : "打开角色面板",
         style: {
-          border: "1px solid var(--dsw-alias-border-l1,#e8e7e0)",
-          background: "var(--dsw-alias-bg-l1,#fff)",
-          color: "var(--dsw-alias-label-primary,#292f2b)",
-          borderRadius: 8, padding: "3px 9px", cursor: "pointer", fontSize: 12,
+          "--nc-accent": C.accent, border: "1px solid " + C.line, background: C.card, color: C.ink,
+          display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0, whiteSpace: "nowrap",
+          minHeight: 30, borderRadius: 8, padding: "4px 9px", cursor: "pointer", fontSize: 12.5, fontWeight: 550,
         },
-      }, "角色");
+      }, h("span", { style: { display: "flex", color: C.accent } }, icon("chat", 17)), failed ? "重试" : "角色");
+    }
+
+    // A kept-alive host tab can be rebound to another DSH session.
+    function SessionPanel(props) {
+      return h(Panel, { ...props, key: props.sessionId });
     }
 
     return {
@@ -814,10 +1117,10 @@ window.__ModuleLoader__.load({
             guide: [{ id: TAB_ID, order: 21, title: () => "角色", description: () => "导入作品、建角色卡、和书中人聊天" }],
           }), "novel-character: tab type");
           scoped.effect(() => scoped.slots.inject("sidebar.right.pane.tab", () => scoped.slots.register(
-            { name: "sidebar.right.pane.tab", key: TAB_ID, inject: (sessionId) => ({ sessionId, remote }) }, Panel)), "novel-character: tab body");
+            { name: "sidebar.right.pane.tab", key: TAB_ID, inject: (sessionId) => ({ sessionId, remote }) }, SessionPanel)), "novel-character: tab body");
           scoped.effect(() => scoped.slots.inject("conversation.session.header.utilities", () => scoped.slots.register(
             { name: "conversation.session.header.utilities", id: "dsh-novel-character-open", order: 37,
-              inject: () => ({ open: () => { try { right.openTab(TAB_KIND); } catch (e) { console.error("[novel-character] openTab", e); } } }) }, OpenButton)), "novel-character: header button");
+              inject: () => ({ open: () => right.openTab(TAB_KIND) }) }, OpenButton)), "novel-character: header button");
         });
         ctx.effect(() => () => { try { seat?.(); } catch { /* gone */ } });
       },
